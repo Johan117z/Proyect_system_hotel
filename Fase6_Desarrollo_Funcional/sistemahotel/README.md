@@ -76,7 +76,7 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 | GET | `/api/rooms/available?checkIn=2026-12-01&checkOut=2026-12-05` | HU-11 / RN-07 |
 | GET | `/api/rooms/{roomNumber}` | HU-02 |
 | POST | `/api/rooms` | HU-01 / RN-01 |
-| PATCH | `/api/rooms/{roomNumber}/rate` | HU-02 / RN-12 |
+| PATCH | `/api/rooms/{roomNumber}/rate` | HU-02 / RF-02 |
 | PUT | `/api/rooms/{roomNumber}/type` | HU-02 / RN-14 |
 | PATCH | `/api/rooms/{roomNumber}/status` | RN-15 |
 | DELETE | `/api/rooms/{roomNumber}` | HU-03 / RN-02 |
