@@ -1,4 +1,6 @@
-/* Datos de demostración (ficticios). Las fechas son relativas a hoy. */
+/* DATOS DE DEMOSTRACIÓN — todo es ficticio (nombres, documentos, teléfonos y correos @example.com).
+   Las fechas son relativas a hoy. El historial se construye ejecutando las mismas reglas de negocio
+   que usa la aplicación, de modo que estados, folios, facturas y pagos cuadran por construcción. */
 (function (root) {
 'use strict';
 const GC = root.GC;
@@ -10,25 +12,81 @@ const DEMO_USERS = [
   { id: 2, user: 'recepcion', pass: 'recep123', nombre: 'Mateo Pérez', role: 'recepcion' }
 ];
 
-function build() {
-  const t = GC.clock.today(), s = GC.repo.emptyState();
+function masterData(today) {
+  const s = GC.repo.emptyState(), types = s.settings.tiposHabitacion;
   s.users = DEMO_USERS.map(u => Object.assign({ activo: true }, u));
-  const room = (id, numero, piso, tipo, capacidad, tarifa, cargoExtra, estado) =>
-    ({ id, numero, piso, tipo, capacidad, tarifa, cargoExtra, cargoExtraConcepto: cargoExtra ? 'Cargo extra de Suite' : '', estado, mantenimiento: null, activo: true });
-  s.rooms = [room(1, '101', 1, 'Sencilla', 1, 120000, 0, 'Disponible'), room(2, '102', 1, 'Doble', 2, 200000, 0, 'Disponible'),
-    room(3, '201', 2, 'Suite', 4, 350000, 50000, 'Ocupada'), room(4, '202', 2, 'Sencilla', 1, 120000, 0, 'Limpieza')];
-  const guest = (id, nombre, apellido, documento, telefono, email) =>
-    ({ id, nombre, apellido, tipoDoc: 'CC', documento, nacionalidad: 'Colombiana', telefono, email, extranjero: false, consentimiento: { fecha: t }, activo: true });
-  s.guests = [guest(1, 'Carlos', 'Pérez', '1075234567', '3101234567', 'carlos.perez@example.com'),
-    guest(2, 'Ana María', 'Gómez', '1075987654', '3209876543', 'ana.gomez@example.com'),
-    guest(3, 'Luis Fernando', 'Torres', '1076543210', '3154567890', 'luis.torres@example.com')];
-  const resv = (id, habitacionId, huespedId, entrada, salida, estado, total) =>
-    ({ id, habitacionId, huespedId, entrada, salida, estado, numHuespedes: 1, acompanantes: [], observaciones: '', totalEstimado: total, motivoCancelacion: '', creada: entrada < t ? entrada : t });
-  s.reservations = [resv(1, 1, 1, t, addDays(t, 3), 'Pendiente', 360000), resv(2, 3, 3, addDays(t, -2), addDays(t, 3), 'En estadía', 1800000)];
-  s.stays = [{ id: 1, reservaId: 2, habitacionId: 3, huespedId: 3, checkIn: addDays(t, -2), checkOut: null, tarifa: 350000, cargoExtra: 50000, cargoExtraConcepto: 'Cargo extra de Suite',
-    impuestos: [], servicios: [{ id: 1, concepto: 'Lavandería', cantidad: 1, valorUnit: 30000, fecha: addDays(t, -1), anulado: null }], estado: 'Activa', finCobro: null, politica: null }];
-  s.seq = { room: 4, guest: 3, reservation: 2, stay: 1, service: 1, invoice: 0, payment: 0, user: 2, audit: 0, tax: 2, catalog: 5 };
+  const ROOMS = [['101', 'Sencilla'], ['102', 'Doble'], ['103', 'Doble'], ['104', 'Sencilla'],
+    ['201', 'Suite'], ['202', 'Sencilla'], ['203', 'Doble'], ['204', 'Sencilla'],
+    ['301', 'Suite'], ['302', 'Doble'], ['303', 'Doble'], ['304', 'Suite']];
+  s.rooms = ROOMS.map(([numero, tipo], i) => {
+    const t = types.find(x => x.nombre === tipo);
+    return { id: i + 1, numero, piso: Number(numero[0]), tipo, capacidad: t.capacidad, tarifa: t.tarifa, cargoExtra: t.cargoExtra, cargoExtraConcepto: t.cargoExtraConcepto, estado: 'Disponible', mantenimiento: null, activo: true };
+  });
+  const GUESTS = [
+    ['Carlos', 'Pérez', 'CC', '1075234567', 'Colombiana', '3005550101', 'carlos.perez'],
+    ['Ana María', 'Gómez', 'CC', '1075987654', 'Colombiana', '3005550102', 'ana.gomez'],
+    ['Luis Fernando', 'Torres', 'CC', '1076543210', 'Colombiana', '3005550103', 'luis.torres'],
+    ['María Camila', 'Rojas', 'CC', '1000555004', 'Colombiana', '3005550104', 'maria.rojas'],
+    ['Jorge Andrés', 'Castro', 'CC', '1000555005', 'Colombiana', '3005550105', 'jorge.castro'],
+    ['Lucía', 'Fernández', 'Pasaporte', 'DEMO12345', 'Española', '+34600000006', 'lucia.fernandez'],
+    ['Emma', 'Wilson', 'Pasaporte', 'DEMO67890', 'Estadounidense', '+12025550107', 'emma.wilson'],
+    ['Diego', 'Martínez', 'CE', 'DEMO55501', 'Venezolana', '3005550108', 'diego.martinez'],
+    ['Paula', 'Herrera', 'CC', '1000555009', 'Colombiana', '3005550109', 'paula.herrera']
+  ];
+  s.guests = GUESTS.map(([nombre, apellido, tipoDoc, documento, nacionalidad, telefono, mail], i) => ({
+    id: i + 1, nombre, apellido, tipoDoc, documento, nacionalidad, telefono, email: `${mail}@example.com`,
+    extranjero: nacionalidad !== 'Colombiana', consentimiento: { fecha: addDays(today, -10) }, activo: true
+  }));
+  s.seq = { room: s.rooms.length, guest: s.guests.length, user: DEMO_USERS.length, tax: 2, catalog: s.settings.servicios.length };
   return s;
+}
+
+function build() {
+  const today = GC.clock.today(), prevClock = GC.clock.fixed, prevSession = GC.auth.session;
+  const day = n => { GC.clock.fixed = addDays(today, n); };
+  try {
+    day(0);
+    GC.repo.reset(masterData(today));
+    GC.auth.session = { userId: 1 };
+    const R = id => GC.repo.db.rooms.find(r => r.numero === id).id;
+    const book = (room, huespedId, desde, hasta, extra) => GC.reservations.save(Object.assign({ habitacionId: R(room), huespedId, entrada: addDays(today, desde), salida: addDays(today, hasta), numHuespedes: 1 }, extra));
+    const service = (stay, concepto, cantidad, valorUnit) => GC.stays.addService(stay.id, { concepto, cantidad, valorUnit, fecha: GC.clock.today() });
+
+    day(-6);
+    const f1 = GC.stays.checkIn(book('102', 2, -6, -3, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' }).id);
+    service(f1, 'Desayuno', 2, 25000);
+    day(-4);
+    const f2 = GC.stays.checkIn(book('203', 5, -4, -2).id);
+    day(-3);
+    GC.stays.checkOut(f1.id, { emitir: true, metodo: 'Tarjeta' });
+    GC.rooms.markReady(R('102'));
+    service(f2, 'Transporte al aeropuerto', 1, 60000);
+    GC.billing.voidInvoice(GC.billing.issue(f2.id).id, 'Datos de facturación errados (demostración)');
+    const noShow = book('204', 8, -3, -1);
+    day(-2);
+    GC.stays.checkOut(f2.id, { emitir: true, metodo: 'Transferencia' });
+    GC.rooms.markReady(R('203'));
+    GC.reservations.noShow(noShow.id);
+    const a = GC.stays.checkIn(book('201', 3, -2, 3).id);
+    day(-1);
+    service(a, 'Lavandería', 1, 30000);
+    const b = GC.stays.checkIn(book('103', 4, -1, 0, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' }).id);
+    book('104', 9, -1, 2, { observaciones: 'Llegada pendiente de confirmar.' });   // quedará vencida
+    day(0);
+    service(b, 'Minibar', 2, 18000);
+    GC.billing.issue(b.id);
+    GC.billing.pay(b.reservaId, { metodo: 'Efectivo', monto: 150000, fecha: today });
+    book('101', 1, 0, 3);
+    book('302', 6, 2, 6, { numHuespedes: 2, acompanantes: 'Acompañante de demostración', anticipo: 200000, metodoAnticipo: 'Transferencia', observaciones: 'Solicita habitación silenciosa.' });
+    book('303', 7, 5, 8);
+    GC.reservations.cancel(book('204', 9, 4, 6).id, 'Cambio de planes del huésped');
+    GC.rooms.setMaintenance(R('304'), { desde: today, hasta: addDays(today, 3), motivo: 'Reparación del aire acondicionado' });
+    GC.repo.transaction(db => { db.rooms.find(r => r.numero === '202').estado = 'Limpieza'; });
+    return GC.repo.db;
+  } finally {
+    GC.clock.fixed = prevClock;
+    GC.auth.session = prevSession;
+  }
 }
 
 GC.seed = { build, DEMO_USERS };
