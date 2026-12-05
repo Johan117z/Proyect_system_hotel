@@ -265,3 +265,54 @@ test('formato de moneda único', () => {
   assert.equal(t.GC.util.money(25000.5), '$ 25.000,50 COP');
   assert.equal(t.GC.util.plural(1, 'noche', 'noches'), '1 noche');
 });
+
+test('matriz de permisos: lo que es solo de administrador se rechaza para recepción', () => {
+  const t = setup();
+  t.as('recepcion');
+  const denied = fn => rejects(assert, fn, /Acceso denegado/);
+  denied(() => t.GC.admin.saveUser({ nombre: 'Otro', user: 'otro', role: 'admin', pass: 'claveclave' }));
+  denied(() => t.GC.admin.setUserActive(1, false));
+  denied(() => t.GC.admin.saveType({ nombre: 'Nuevo', capacidad: 1, tarifa: 1 }));
+  denied(() => t.GC.admin.removeType('Doble'));
+  denied(() => t.GC.admin.saveTax({ nombre: 'X', tasa: 5, activo: true, aplica: ['alojamiento'] }));
+  denied(() => t.GC.admin.saveService({ nombre: 'X', precio: 1, activo: true }));
+  denied(() => t.GC.admin.savePolicies(t.db().settings.politicas));
+  denied(() => t.GC.admin.auditLog());
+  denied(() => t.GC.reports.range(t.today, t.today));
+  denied(() => t.GC.reports.csv(t.today, t.today));
+  assert.equal(t.GC.reports.today().operativas, 4);
+  assert.equal(t.GC.auth.can('demo.reset'), false);
+});
+
+test('usuarios: no se puede desactivar el propio ni dejar sin administradores', () => {
+  const t = setup();
+  rejects(assert, () => t.GC.admin.setUserActive(1, false), /propio/);
+  rejects(assert, () => t.GC.admin.saveUser({ nombre: 'Admin', role: 'recepcion' }, 1), /propio rol/);
+  rejects(assert, () => t.GC.admin.saveUser({ nombre: 'Corta', user: 'corta', role: 'admin', pass: '123' }), /8 caracteres/);
+  t.GC.admin.setUserActive(2, false);
+  rejects(assert, () => t.as('recepcion'), /incorrectos/);
+});
+
+test('reportes: ocupación e ingresos del rango y CSV sin fórmulas', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -2, 1);
+  t.GC.billing.issue(s.id);
+  t.GC.billing.pay(s.reservaId, { metodo: 'Efectivo', monto: 100000, fecha: t.today });
+  const r = t.GC.reports.range(t.d(-3), t.today);
+  assert.equal(r.nochesOcupadas, 3);
+  assert.equal(r.nochesDisponibles, 16);
+  assert.equal(r.facturado, 360000);
+  assert.equal(r.recaudado, 100000);
+  assert.match(t.GC.reports.csv(t.d(-3), t.today), /^Fecha;/);
+  assert.equal(t.GC.reports.toCSV([['=1+1', 5, -3]]), "'=1+1;5;-3");
+  rejects(assert, () => t.GC.reports.range(t.today, t.d(1)), /hasta hoy/);
+});
+
+test('la bitácora se entrega como copia: no se puede alterar desde la consulta', () => {
+  const t = setup();
+  t.book(1, 1, 1, 2);
+  const log = t.GC.admin.auditLog();
+  assert.equal(log[0].accion, 'Crear');
+  log[0].accion = 'Alterado';
+  assert.equal(t.GC.admin.auditLog()[0].accion, 'Crear');
+});

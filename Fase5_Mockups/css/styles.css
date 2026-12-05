@@ -268,3 +268,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none}
 .tag-demo{font-style:normal;font-size:10px}
 #printRoot{display:none}
 @media print{body.printing>*:not(#printRoot){display:none!important}body.printing #printRoot{display:block}}
+.pass-wrap{display:flex;gap:6px;align-items:center}
+.demo-box summary{cursor:pointer;font-weight:600;min-height:40px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:18px}
+.spinner{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}

@@ -26,27 +26,14 @@
       <div class="login-card">
         <h2>Iniciar sesión</h2>
         <p class="lead">Ingrese con su usuario del personal.</p>
+        <div id="loginNotice" class="notice warn" role="status" hidden></div>
         <form id="loginForm" novalidate autocomplete="off">
-          <label>Usuario
-            <input id="loginUser" name="user" placeholder="admin o recepcion" autocomplete="username">
-          </label>
-          <label>Clave
-            <input id="loginPass" name="pass" type="password" placeholder="••••••••" autocomplete="current-password">
-          </label>
+          <div class="field"><label><span>Usuario</span><input id="loginUser" name="user" autocomplete="username" aria-describedby="loginUserError"></label><small id="loginUserError" class="field-err" hidden></small></div>
+          <div class="field"><label for="loginPass"><span>Clave</span></label><div class="pass-wrap"><input id="loginPass" name="pass" type="password" autocomplete="current-password" aria-describedby="loginPassError"><button type="button" class="icon-btn" id="togglePass" aria-pressed="false" aria-label="Mostrar la clave"></button></div><small id="loginPassError" class="field-err" hidden></small></div>
           <div id="loginError" class="form-error" role="alert" hidden></div>
-          <button class="btn btn-primary btn-block" type="submit">Ingresar</button>
+          <button id="loginSubmit" class="btn btn-primary btn-block" type="submit"><span>Ingresar</span></button>
         </form>
-        <div class="demo-box">
-          <p>Acceso rápido · demostración académica</p>
-          <div class="demo-grid">
-            <button type="button" class="demo-btn" data-quick="admin">
-              <span class="dav a">A</span><span><b>Administrador</b><small>admin / admin123 · acceso total</small></span>
-            </button>
-            <button type="button" class="demo-btn" data-quick="recepcion">
-              <span class="dav r">R</span><span><b>Recepcionista</b><small>recepcion / recep123 · permisos operativos</small></span>
-            </button>
-          </div>
-        </div>
+        <details class="demo-box" id="demoBox"><summary>Modo demostración</summary><p>Credenciales ficticias de acceso rápido.</p><div class="demo-grid" id="demoList"></div></details>
       </div>
     </section>
   </div>
@@ -89,6 +76,8 @@
 <script src="js/domain/billing.js"></script>
 <script src="js/domain/stays.js"></script>
 <script src="js/domain/metrics.js"></script>
+<script src="js/domain/reports.js"></script>
+<script src="js/domain/admin.js"></script>
 <script src="js/data/seed.js"></script>
 <script src="js/ui/icons.js"></script>
 <script src="js/ui/components.js"></script>
@@ -99,6 +88,8 @@
 <script src="js/ui/views/availability.js"></script>
 <script src="js/ui/views/stays.js"></script>
 <script src="js/ui/views/billing.js"></script>
+<script src="js/ui/views/reports.js"></script>
+<script src="js/ui/views/admin.js"></script>
 <script src="js/ui/app.js"></script>
 <script src="js/ui/login.js"></script>
 <script>GC.ui.start();</script>

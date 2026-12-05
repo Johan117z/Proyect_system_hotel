@@ -17,9 +17,9 @@ const DEFINITIONS = {
 function occupancyOn(db, date) {
   const today = GC.clock.today();
   const occupiedIds = new Set(db.stays.filter(s => {
-    const rv = db.reservations.find(r => r.id === s.reservaId);
-    if (s.estado === 'Finalizada') return date >= rv.entrada && date < s.finCobro;
-    return date >= rv.entrada && (date < rv.salida || date <= today);
+    if (date < s.checkIn) return false;
+    if (s.estado !== 'Finalizada') return date <= today;
+    return date < s.checkOut || date === s.checkIn;   // una entrada y salida el mismo día cuenta esa noche
   }).map(s => s.habitacionId));
   const rooms = db.rooms.filter(r => (r.activo !== false || occupiedIds.has(r.id)) && (occupiedIds.has(r.id) || !GC.rooms.maintCovers(r, date)));
   const operativas = rooms.length, ocupadas = rooms.filter(r => occupiedIds.has(r.id)).length;

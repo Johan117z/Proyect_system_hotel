@@ -58,7 +58,8 @@ function render() {
     <div class="dash-grid">${guestList('Llegadas de hoy', arrivals, 'No hay llegadas programadas para hoy.')}${guestList('Salidas de hoy', departures, 'No hay salidas programadas para hoy.')}
       <section class="panel"><h2 class="panel-title">Alertas</h2>${alerts.length ? `<ul class="alert-list">${alerts.join('')}</ul>` : '<p class="muted">Sin alertas.</p>'}</section></div>
     ${ui.occupancyChart ? `<section class="panel chart-panel"><h2 class="panel-title">Ocupación de los últimos 7 días</h2>${ui.occupancyChart(d.semana)}</section>` : ''}
-    <h2 class="section-title">Mapa de habitaciones</h2>${map || ui.empty('No hay habitaciones registradas')}`;
+    <h2 class="section-title">Mapa de habitaciones</h2>${map || ui.empty('No hay habitaciones registradas')}
+    <details class="panel perms"><summary>Permisos de su rol · ${GC.ROLES[u.role]}</summary><div class="perm-list">${Object.entries(GC.PERMISSIONS).map(([k, p]) => `<span class="perm ${GC.auth.can(k) ? 'yes' : 'no'}">${ui.ico(GC.auth.can(k) ? 'check' : 'lock', 13)}<span>${esc(p.label)}</span></span>`).join('')}</div></details>`;
 }
 
 ui.views.panel = { title: 'Panel', section: 'Inicio', icon: 'grid', render };

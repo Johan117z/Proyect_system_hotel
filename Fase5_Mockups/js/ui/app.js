@@ -5,7 +5,7 @@ const GC = root.GC, ui = GC.ui, $ = ui.$;
 const { esc } = GC.util;
 ui.state.view = 'panel';
 
-const NAV = ['panel', 'reservas', 'disponibilidad', 'estadias', 'habitaciones', 'huespedes', 'facturacion'];
+const NAV = ['panel', 'reservas', 'disponibilidad', 'estadias', 'habitaciones', 'huespedes', 'facturacion', 'reportes', 'usuarios', 'configuracion', 'auditoria'];
 const visibleViews = () => NAV.filter(k => ui.views[k] && (!ui.views[k].perm || GC.auth.can(ui.views[k].perm)));
 
 function renderNav() {
@@ -82,12 +82,12 @@ function showLogin() {
   ui.closeModal();
   $('#app').hidden = true; $('#loginScreen').hidden = false;
   document.title = `Iniciar sesión · ${GC.config.HOTEL}`;
-  if (ui.resetLogin) ui.resetLogin();
+  ui.resetLogin();
 }
 function showApp() { $('#loginScreen').hidden = true; $('#app').hidden = false; refresh(); }
 function logout(reason) {
   GC.auth.end(reason);
-  ui.state.view = 'panel'; ui.state.avail = null; ui.state.guestQuery = '';
+  Object.assign(ui.state, { view: 'panel', avail: null, report: null, guestQuery: '', auditQuery: '' });
   showLogin();
 }
 Object.assign(ui, { showLogin, showApp, logout });
@@ -101,6 +101,7 @@ ui.action('demo.reset', 'demo.reset', () => ui.confirmModal({
 function start() {
   GC.repo.load();
   GC.auth.load();
+  ui.initLogin();
   $('#logoutBtn').innerHTML = `${ui.ico('logout', 16)}<span>Salir</span>`;
   $('#logoutBtn').addEventListener('click', () => { logout(); ui.toast('Sesión cerrada', 'info'); });
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });

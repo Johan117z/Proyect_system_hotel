@@ -4,12 +4,15 @@
 const GC = root.GC;
 const { addDays } = GC.util;
 
+// Credenciales de prueba (datos de demostración)
+const DEMO_USERS = [
+  { id: 1, user: 'admin', pass: 'admin123', nombre: 'Johan Gómez', role: 'admin' },
+  { id: 2, user: 'recepcion', pass: 'recep123', nombre: 'Mateo Pérez', role: 'recepcion' }
+];
+
 function build() {
   const t = GC.clock.today(), s = GC.repo.emptyState();
-  s.users = [
-    { id: 1, user: 'admin', pass: 'admin123', nombre: 'Johan Gómez', role: 'admin', activo: true },
-    { id: 2, user: 'recepcion', pass: 'recep123', nombre: 'Mateo Pérez', role: 'recepcion', activo: true }
-  ];
+  s.users = DEMO_USERS.map(u => Object.assign({ activo: true }, u));
   const room = (id, numero, piso, tipo, capacidad, tarifa, cargoExtra, estado) =>
     ({ id, numero, piso, tipo, capacidad, tarifa, cargoExtra, cargoExtraConcepto: cargoExtra ? 'Cargo extra de Suite' : '', estado, mantenimiento: null, activo: true });
   s.rooms = [room(1, '101', 1, 'Sencilla', 1, 120000, 0, 'Disponible'), room(2, '102', 1, 'Doble', 2, 200000, 0, 'Disponible'),
@@ -28,5 +31,5 @@ function build() {
   return s;
 }
 
-GC.seed = { build };
+GC.seed = { build, DEMO_USERS };
 })(typeof window !== 'undefined' ? window : globalThis);
