@@ -150,6 +150,8 @@ let modal = null;
 /* El botón «atrás» del teléfono cierra la hoja: al abrir se agrega una entrada al historial (misma URL,
    funciona con file://) y al cerrar desde la interfaz se retira. */
 let sheetEntry = false, popping = false;
+// Si la página se recarga con una hoja abierta, la entrada que quedó en el historial deja de contar como hoja
+if (history.state && history.state.gcSheet) history.replaceState(null, '');
 function pushSheet() {
   if (sheetEntry || popping || !isCompact()) return;
   history.pushState({ gcSheet: true }, '');

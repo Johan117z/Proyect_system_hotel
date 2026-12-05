@@ -45,7 +45,7 @@ async function launch() {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // sin ventana, los eventos de foco también deben ocurrir
 
   const page = {
-    errors,
+    errors, send,
     async eval(code) {
       const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description || r.exceptionDetails.text);
