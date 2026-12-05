@@ -1,0 +1,75 @@
+(function (root) {
+'use strict';
+const GC = root.GC, ui = GC.ui, G = GC.guests;
+const { esc, fmtDate, plural } = GC.util;
+const { btn, menu, badge, table, field, input, select, check, action } = ui;
+ui.state.guestQuery = '';
+ui.state.showInactiveGuests = false;
+
+const NACIONALIDADES = ['Colombiana', 'Argentina', 'Brasileña', 'Chilena', 'Ecuatoriana', 'Española', 'Estadounidense', 'Mexicana', 'Peruana', 'Venezolana'];
+
+function guestForm(id) {
+  const db = GC.repo.db, g = id ? db.guests.find(x => x.id === id) : null, s = db.settings;
+  const body = `<div class="form-grid">
+    ${field({ label: 'Nombres *', control: input('nombre', g && g.nombre, 'maxlength="60" autocomplete="off"') })}
+    ${field({ label: 'Apellidos *', control: input('apellido', g && g.apellido, 'maxlength="60" autocomplete="off"') })}
+    ${field({ label: 'Tipo de documento *', control: select('tipoDoc', s.tiposDocumento.map(t => [t, t]), g ? g.tipoDoc : s.tiposDocumento[0], g ? 'disabled' : '') })}
+    ${field({ label: 'Número de documento *', control: input('documento', g && g.documento, `maxlength="20" autocomplete="off" ${g ? 'readonly' : ''}`) })}
+    ${field({ label: 'Nacionalidad *', control: input('nacionalidad', g ? g.nacionalidad : 'Colombiana', 'list="nacList" maxlength="40"') + `<datalist id="nacList">${NACIONALIDADES.map(n => `<option value="${n}">`).join('')}</datalist>` })}
+    ${field({ label: 'Teléfono *', control: input('telefono', g && g.telefono, 'inputmode="tel" maxlength="16"') })}
+    ${field({ label: 'Correo electrónico *', control: input('email', g && g.email, 'type="email" maxlength="80"'), span: true })}
+    ${check({ name: 'extranjero', label: 'Es extranjero', checked: g && g.extranjero, span: true })}
+    <div class="notice warn span2" id="migraNotice" hidden>${ui.ico('info', 16)}<span>${esc(s.textos.avisoExtranjero)}</span></div>
+    ${check({ name: 'consentimiento', label: 'Acepta el tratamiento de sus datos personales' + (!g && s.politicas.exigirConsentimiento ? ' *' : ''), checked: g && g.consentimiento, span: true, hint: `${s.textos.consentimiento}${g && g.consentimiento ? ` Registrado el ${fmtDate(g.consentimiento.fecha)}.` : ''}` })}
+  </div>`;
+  const data = f => ({ nombre: f.nombre.value, apellido: f.apellido.value, tipoDoc: f.tipoDoc.value, documento: f.documento.value, nacionalidad: f.nacionalidad.value, telefono: f.telefono.value, email: f.email.value, extranjero: f.extranjero.checked, consentimiento: f.consentimiento.checked });
+  ui.openModal({
+    title: g ? 'Editar huésped' : 'Registrar huésped', body, wide: true,
+    validate: f => G.validate(GC.repo.db, data(f), id),
+    onOpen: f => {
+      const sync = () => { ui.$('#migraNotice').hidden = !(s.politicas.avisoMigratorio && f.extranjero.checked); };
+      f.extranjero.addEventListener('change', sync); sync();
+    },
+    onSave: f => ui.submit(() => G.save(data(f), id), x => `Huésped ${G.fullName(x)} ${id ? 'actualizado' : 'registrado'}`)
+  });
+}
+
+const find = id => GC.repo.db.guests.find(x => x.id === id);
+action('guest.new', 'guests.create', () => guestForm());
+action('guest.edit', 'guests.edit', id => guestForm(id));
+action('guest.reserve', 'reservations.manage', id => GC.ui.reservationForm({ huespedId: id }));
+action('guest.deactivate', 'guests.deactivate', id => ui.confirmModal({ title: 'Desactivar huésped', message: `<b>${esc(G.fullName(find(id)))}</b> no se ofrecerá en nuevas reservas. Su historial y sus facturas se conservan.`, confirmLabel: 'Desactivar', danger: true, onConfirm: () => ui.submit(() => G.setActive(id, false), 'Huésped desactivado') }));
+action('guest.activate', 'guests.deactivate', id => ui.attempt(() => G.setActive(id, true), 'Huésped reactivado'));
+action('guest.delete', 'guests.deactivate', id => ui.confirmModal({ title: 'Eliminar huésped', message: `<b>${esc(G.fullName(find(id)))}</b> no tiene registros asociados. Se eliminará de forma definitiva.`, confirmLabel: 'Eliminar', danger: true, onConfirm: () => ui.submit(() => G.remove(id), 'Huésped eliminado') }));
+
+function results() {
+  const db = GC.repo.db, list = G.search(db, ui.state.guestQuery, ui.state.showInactiveGuests);
+  const rows = list.map(g => {
+    const del = { act: 'guest.delete', id: g.id, label: 'Eliminar', icon: 'trash', danger: true, reason: G.deleteBlockReason(db, g.id) };
+    const acts = g.activo === false
+      ? btn({ act: 'guest.activate', id: g.id, label: 'Reactivar', icon: 'refresh' }) + ui.menu([del], `Más acciones de ${G.fullName(g)}`)
+      : btn({ act: 'guest.edit', id: g.id, label: 'Editar', icon: 'edit' }) + menu([
+        { act: 'guest.reserve', id: g.id, label: 'Nueva reserva', icon: 'calendar' },
+        { act: 'guest.deactivate', id: g.id, label: 'Desactivar', icon: 'power', reason: G.deactivateBlockReason(db, g.id) }, del], `Más acciones de ${G.fullName(g)}`);
+    return { cls: g.activo === false ? 'inactive' : '', cells: [
+      `<strong>${esc(G.fullName(g))}</strong><div class="chips">${g.extranjero ? badge('Extranjero') : ''}${g.activo === false ? badge('Desactivado') : ''}</div>`,
+      `${esc(g.tipoDoc)} ${esc(g.documento)}`, esc(g.nacionalidad), `${esc(g.telefono)}<div class="small">${esc(g.email)}</div>`,
+      g.consentimiento ? fmtDate(g.consentimiento.fecha) : '<span class="small">Sin registro</span>', ui.rowActions(acts)] };
+  });
+  return `<p class="small" role="status">${plural(list.length, 'huésped encontrado', 'huéspedes encontrados')}</p>` +
+    ui.table({ label: 'Huéspedes', cols: [{ h: 'Huésped' }, { h: 'Documento' }, { h: 'Nacionalidad' }, { h: 'Contacto' }, { h: 'Consentimiento' }, { h: '', actions: true }], rows, empty: ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados' });
+}
+
+function render() {
+  return `<div class="view-head"><div class="searchbox">${ui.ico('search', 16)}<input id="guestSearch" type="search" aria-label="Buscar huésped por nombre o documento" placeholder="Nombre o documento" value="${esc(ui.state.guestQuery)}" autocomplete="off"></div>
+    <div class="toolbar"><label class="inline-check"><input type="checkbox" data-state="showInactiveGuests"${ui.state.showInactiveGuests ? ' checked' : ''}> Ver desactivados</label>
+    ${btn({ act: 'guest.new', label: 'Registrar huésped', icon: 'plus', variant: 'primary', size: 'md' })}</div></div><div id="guestResults">${results()}</div>`;
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'guestSearch') return;
+  ui.state.guestQuery = e.target.value;
+  ui.$('#guestResults').innerHTML = results();
+});
+
+ui.views.huespedes = { title: 'Huéspedes', section: 'Operación', icon: 'users', render };
+})(window);

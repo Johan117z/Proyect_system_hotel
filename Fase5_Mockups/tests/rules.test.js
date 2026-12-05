@@ -1,0 +1,267 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setup, rejects, checkFolio } = require('./helpers');
+
+test('disponibilidad: la habitación que sale el 08/12 puede ocuparse el 08/12', () => {
+  const t = setup();
+  t.book(1, 1, 0, 3); // 05/12 → 08/12
+  const r = t.GC.reservations.availability(t.db(), '2026-12-08', '2026-12-09').find(x => x.room.id === 1);
+  assert.equal(r.disponible, true);
+  assert.equal(t.GC.reservations.availability(t.db(), '2026-12-07', '2026-12-08').find(x => x.room.id === 1).disponible, false);
+  t.book(1, 2, 3, 4);
+});
+
+test('disponibilidad: rechaza salida <= entrada y fechas pasadas', () => {
+  const t = setup();
+  rejects(assert, () => t.GC.reservations.availability(t.db(), t.d(2), t.d(2)), /posterior/);
+  rejects(assert, () => t.GC.reservations.availability(t.db(), t.d(3), t.d(2)), /posterior/);
+  rejects(assert, () => t.GC.reservations.availability(t.db(), t.d(-1), t.d(2)), /anterior a hoy/);
+  rejects(assert, () => t.book(1, 1, -1, 2));
+  rejects(assert, () => t.book(1, 1, 2, 2));
+});
+
+test('disponibilidad: ignora Cancelada, Finalizada y No-show; filtra por capacidad y tipo', () => {
+  const t = setup();
+  const a = t.book(1, 1, 1, 3);
+  t.GC.reservations.cancel(a.id, 'Cambio de planes');
+  assert.equal(t.GC.reservations.availability(t.db(), t.d(1), t.d(3)).find(x => x.room.id === 1).disponible, true);
+  assert.deepEqual(t.GC.reservations.availability(t.db(), t.d(1), t.d(2), { huespedes: 3 }).map(x => x.room.numero).join(), '201');
+  assert.deepEqual(t.GC.reservations.availability(t.db(), t.d(1), t.d(2), { tipo: 'Doble' }).map(x => x.room.numero).join(), '102');
+});
+
+test('cotización incluye el cargo extra y su desglose cuadra', () => {
+  const t = setup();
+  const q = t.GC.reservations.quote(t.db(), t.db().rooms[2], t.d(0), t.d(5));
+  assert.equal(q.alojamiento, 1750000);
+  assert.equal(q.cargoExtra, 50000);
+  assert.equal(q.total, 1800000);
+});
+
+test('dos reservas simultáneas para la misma habitación y rango: la segunda falla', () => {
+  const t = setup();
+  t.book(2, 1, 1, 4);
+  rejects(assert, () => t.book(2, 2, 1, 4), /ya está reservada/);
+  rejects(assert, () => t.book(2, 2, 3, 5), /ya está reservada/);
+  assert.equal(t.db().reservations.length, 1);
+});
+
+test('editar una reserva excluye la propia y rechaza cruces con otra', () => {
+  const t = setup();
+  const a = t.book(1, 1, 1, 3), b = t.book(1, 2, 5, 7);
+  const data = x => ({ habitacionId: 1, huespedId: x.huespedId, entrada: x.entrada, salida: x.salida, numHuespedes: 1 });
+  t.GC.reservations.save(Object.assign(data(a), { salida: t.d(4) }), a.id);
+  rejects(assert, () => t.GC.reservations.save(Object.assign(data(b), { entrada: t.d(3) }), b.id), /ya está reservada/);
+});
+
+test('reserva: capacidad, acompañantes, anticipo y motivo de cancelación', () => {
+  const t = setup();
+  rejects(assert, () => t.book(1, 1, 1, 2, { numHuespedes: 2 }), /máximo 1 huésped/);
+  rejects(assert, () => t.book(2, 1, 1, 2, { numHuespedes: 1, acompanantes: 'Alguien' }), /acompañantes/);
+  rejects(assert, () => t.book(2, 1, 1, 2, { anticipo: 999999, metodoAnticipo: 'Efectivo' }), /total estimado/);
+  const r = t.book(2, 1, 1, 2, { numHuespedes: 2, acompanantes: 'Persona Dos', anticipo: 50000, metodoAnticipo: 'Efectivo' });
+  assert.equal(r.totalEstimado, 200000);
+  assert.equal(t.db().payments.length, 1);
+  rejects(assert, () => t.GC.reservations.cancel(r.id, ''), /motivo/);
+});
+
+test('integridad: no se elimina lo que tiene dependencias; la baja lógica conserva el historial', () => {
+  const t = setup();
+  const s = t.pastStay(3, 1, -2, 3);
+  rejects(assert, () => t.GC.rooms.remove(3), /No se puede eliminar/);
+  rejects(assert, () => t.GC.rooms.setActive(3, false), /ocupada/);
+  rejects(assert, () => t.GC.guests.remove(1), /No se puede eliminar/);
+  rejects(assert, () => t.GC.guests.setActive(1, false), /No se puede desactivar/);
+  t.GC.stays.checkOut(s.id, { politica: 'recalcular', emitir: true, metodo: 'Efectivo' });
+  rejects(assert, () => t.GC.guests.remove(1), /factura/);
+  t.GC.guests.setActive(1, false);
+  assert.equal(t.db().guests.find(g => g.id === 1).activo, false);
+  assert.equal(t.db().invoices.length, 1);
+  t.GC.rooms.remove(4);
+  assert.equal(t.db().rooms.some(r => r.id === 4), false);
+});
+
+test('huésped: documento único y consentimiento obligatorio', () => {
+  const t = setup();
+  const g = { nombre: 'Ana', apellido: 'Ruiz', tipoDoc: 'CC', documento: '1000000001', nacionalidad: 'Colombiana', telefono: '3000000000', email: 'a@example.com', consentimiento: true };
+  rejects(assert, () => t.GC.guests.save(g), /Ya existe/);
+  rejects(assert, () => t.GC.guests.save(Object.assign({}, g, { documento: '2000000000', consentimiento: false })), /consentimiento/);
+  const x = t.GC.guests.save(Object.assign({}, g, { tipoDoc: 'Pasaporte', documento: 'ab12345', extranjero: true, telefono: '+34123456789' }));
+  assert.equal(x.documento, 'AB12345');
+  assert.equal(x.consentimiento.fecha, t.today);
+  assert.equal(t.GC.guests.search(t.db(), 'ab123')[0].id, x.id);
+});
+
+test('folio: líneas noche a noche y tres cifras que cuadran (1.830.000)', () => {
+  const t = setup();
+  const s = t.pastStay(3, 1, -2, 3);
+  t.GC.stays.addService(s.id, { concepto: 'Lavandería', cantidad: 1, valorUnit: 30000, fecha: t.d(-1) });
+  const f = t.GC.folio.of(t.db(), s.id);
+  assert.equal(f.noches, 5);
+  assert.equal(f.proyectado, 1830000);
+  assert.equal(f.consumido, 1130000);
+  assert.equal(f.saldo, 1830000);
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('impuestos parametrizables: desactivados por defecto y congelados en el check-in', () => {
+  const t = setup();
+  assert.equal(t.db().settings.impuestos.every(x => !x.activo && x.tasa === 0), true);
+  t.GC.repo.transaction(db => Object.assign(db.settings.impuestos[0], { activo: true, tasa: 10 }));
+  const s = t.pastStay(1, 1, -1, 1);
+  t.GC.repo.transaction(db => { db.settings.impuestos[0].tasa = 50; });
+  assert.equal(t.GC.folio.of(t.db(), s.id).proyectado, 264000);
+  t.GC.billing.issue(s.id);
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('check-out: sin factura o con saldo queda bloqueado', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -2, 0);
+  rejects(assert, () => t.GC.stays.checkOut(s.id, {}), /sin facturar/);
+  rejects(assert, () => t.GC.stays.checkOut(s.id, { emitir: true }), /Saldo pendiente/);
+  assert.equal(t.db().invoices.length, 0, 'un check-out rechazado no deja factura');
+  t.GC.stays.checkOut(s.id, { emitir: true, metodo: 'Tarjeta' });
+  assert.equal(t.db().rooms[0].estado, 'Limpieza');
+  assert.equal(t.db().reservations[0].estado, 'Finalizada');
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('salida anticipada: recalcular noches o cobrar lo reservado', () => {
+  let t = setup();
+  let s = t.pastStay(3, 1, -2, 3);
+  assert.equal(t.GC.stays.previewCheckOut(t.db(), s.id, 'recalcular').folio.proyectado, 750000);
+  assert.equal(t.GC.stays.previewCheckOut(t.db(), s.id, 'cobrar').folio.proyectado, 1800000);
+  t.GC.stays.checkOut(s.id, { politica: 'recalcular', emitir: true, metodo: 'Efectivo' });
+  assert.equal(t.GC.folio.of(t.db(), s.id).proyectado, 750000);
+  checkFolio(assert, t.GC, s.id);
+
+  t = setup();
+  s = t.pastStay(3, 1, -2, 3);
+  t.GC.billing.issue(s.id);
+  assert.ok(t.GC.stays.previewCheckOut(t.db(), s.id, 'recalcular').bloqueoRecalculo);
+  rejects(assert, () => t.GC.stays.checkOut(s.id, { politica: 'recalcular', metodo: 'Efectivo' }), /anularla/);
+  t.GC.stays.checkOut(s.id, { politica: 'cobrar', metodo: 'Efectivo' });
+  assert.equal(t.GC.folio.of(t.db(), s.id).proyectado, 1800000);
+});
+
+test('salida anticipada con pago en exceso exige registrar la devolución', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -1, 4);
+  t.GC.billing.pay(s.reservaId, { metodo: 'Efectivo', monto: 600000, fecha: t.today });
+  rejects(assert, () => t.GC.stays.checkOut(s.id, { politica: 'recalcular', emitir: true }), /devolución/);
+  t.GC.stays.checkOut(s.id, { politica: 'recalcular', emitir: true, metodo: 'Efectivo' });
+  assert.equal(t.GC.folio.of(t.db(), s.id).saldo, 0);
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('servicio después de facturar: cargo complementario sin modificar la factura', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -1, 2);
+  const inv = t.GC.billing.issue(s.id), copy = JSON.stringify(inv);
+  const item = t.GC.stays.addService(s.id, { concepto: 'Minibar', cantidad: 2, valorUnit: 18000, fecha: t.today });
+  const comp = t.GC.billing.issue(s.id);
+  assert.equal(comp.tipo, 'Complementaria');
+  assert.equal(comp.total, 36000);
+  assert.equal(JSON.stringify(t.db().invoices[0]), copy);
+  rejects(assert, () => t.GC.stays.voidService(s.id, item.id, 'Error de digitación'), /ya está en la factura/);
+  rejects(assert, () => t.GC.billing.issue(s.id), /No hay cargos/);
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('facturas: estados calculados, anulación con motivo y pagos reasignados', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -1, 2);
+  const inv = t.GC.billing.issue(s.id), st = () => t.GC.billing.status(t.db(), t.db().invoices[0]).estado;
+  assert.equal(st(), 'Emitida');
+  t.GC.billing.pay(s.reservaId, { metodo: 'Transferencia', monto: 100000, fecha: t.today });
+  assert.equal(st(), 'Pagada parcial');
+  rejects(assert, () => t.GC.billing.pay(s.reservaId, { metodo: 'Efectivo', monto: 999999, fecha: t.today }), /saldo/);
+  t.GC.billing.pay(s.reservaId, { metodo: 'Efectivo', monto: inv.total - 100000, fecha: t.today });
+  assert.equal(st(), 'Pagada');
+  rejects(assert, () => t.GC.billing.voidInvoice(inv.id, ''), /motivo/);
+  t.GC.billing.voidInvoice(inv.id, 'Datos del huésped errados');
+  assert.equal(st(), 'Anulada');
+  const nueva = t.GC.billing.issue(s.id);
+  assert.equal(t.GC.billing.status(t.db(), nueva).estado, 'Pagada');
+  assert.equal(t.db().invoices.length, 2);
+  checkFolio(assert, t.GC, s.id);
+});
+
+test('reserva pendiente de ayer: queda Vencida, genera alerta y puede marcarse No-show', () => {
+  const t = setup();
+  t.GC.clock.fixed = t.d(-1);
+  const r = t.book(1, 1, -1, 2);
+  t.GC.clock.fixed = t.today;
+  assert.equal(t.GC.reservations.isExpired(r), true);
+  assert.ok(t.GC.metrics.alerts(t.db()).some(a => a.tipo === 'vencida'));
+  t.GC.reservations.noShow(r.id);
+  assert.ok(t.GC.metrics.alerts(t.db()).some(a => a.tipo === 'noshow'));
+  assert.equal(t.GC.reservations.availability(t.db(), t.d(0), t.d(1)).find(x => x.room.id === 1).disponible, true);
+});
+
+test('check-in bloqueado con la habitación en Limpieza o Mantenimiento', () => {
+  const t = setup();
+  const r = t.book(1, 1, 0, 2);
+  t.GC.repo.transaction(db => { db.rooms[0].estado = 'Limpieza'; });
+  rejects(assert, () => t.GC.stays.checkIn(r.id), /Limpieza/);
+  t.GC.rooms.markReady(1);
+  t.GC.repo.transaction(db => { db.rooms[0].mantenimiento = { desde: t.today, hasta: t.today, motivo: 'Prueba de bloqueo' }; });
+  rejects(assert, () => t.GC.stays.checkIn(r.id), /Mantenimiento/);
+});
+
+test('mantenimiento solo bloquea dentro de su rango y excluye la habitación de la ocupación', () => {
+  const t = setup();
+  t.GC.rooms.setMaintenance(1, { desde: t.d(0), hasta: t.d(2), motivo: 'Pintura general' });
+  const free = (a, b) => t.GC.reservations.availability(t.db(), t.d(a), t.d(b)).find(x => x.room.id === 1).disponible;
+  assert.equal(free(1, 2), false);
+  assert.equal(free(2, 4), false);
+  assert.equal(free(3, 4), true);
+  rejects(assert, () => t.book(1, 1, 2, 4), /mantenimiento/);
+  t.book(1, 1, 3, 5);
+  rejects(assert, () => t.GC.rooms.setMaintenance(1, { desde: t.d(0), hasta: t.d(3), motivo: 'Extensión de obra' }), /cruza/);
+  assert.equal(t.GC.metrics.dashboard(t.db()).operativas, 3);
+  t.pastStay(2, 2, 0, 2);
+  assert.equal(t.GC.metrics.dashboard(t.db()).ocupacion, 33);
+});
+
+test('métricas: huéspedes en casa y por cobrar separado', () => {
+  const t = setup();
+  const s = t.pastStay(3, 1, -1, 2);
+  t.GC.repo.transaction(db => { db.reservations[0].numHuespedes = 3; });
+  assert.equal(t.GC.metrics.dashboard(t.db()).enCasa, 3);
+  t.GC.billing.issue(s.id);
+  t.GC.stays.addService(s.id, { concepto: 'Desayuno', cantidad: 1, valorUnit: 25000, fecha: t.today });
+  const p = t.GC.billing.receivables(t.db());
+  assert.equal(p.facturas, 1100000);
+  assert.equal(p.cuentas, 25000);
+});
+
+test('recepción no puede ejecutar acciones de administrador (en la capa de reglas)', () => {
+  const t = setup();
+  const s = t.pastStay(1, 1, -1, 2);
+  const item = t.GC.stays.addService(s.id, { concepto: 'Minibar', cantidad: 1, valorUnit: 18000, fecha: t.today });
+  t.as('recepcion');
+  const denied = fn => rejects(assert, fn, /Acceso denegado/);
+  denied(() => t.GC.rooms.save({ numero: '305', piso: 3, tipo: 'Sencilla', capacidad: 1, tarifa: 1000 }));
+  denied(() => t.GC.rooms.remove(4));
+  denied(() => t.GC.rooms.setActive(4, false));
+  denied(() => t.GC.rooms.setMaintenance(4, { desde: t.today, hasta: t.today, motivo: 'Prueba' }));
+  denied(() => t.GC.guests.setActive(3, false));
+  denied(() => t.GC.guests.remove(3));
+  denied(() => t.GC.stays.voidService(s.id, item.id, 'Intento no permitido'));
+  const inv = t.GC.billing.issue(s.id);
+  denied(() => t.GC.billing.voidInvoice(inv.id, 'Intento no permitido'));
+  t.book(2, 2, 3, 4);
+  assert.ok(t.db().audit.some(a => a.accion === 'Intento denegado'));
+  // Manipular la sesión guardada no concede permisos: el rol se lee de los datos
+  t.GC.auth.session.role = 'admin';
+  denied(() => t.GC.rooms.remove(4));
+});
+
+test('formato de moneda único', () => {
+  const t = setup();
+  assert.equal(t.GC.util.money(1830000), '$ 1.830.000 COP');
+  assert.equal(t.GC.util.money(25000.5), '$ 25.000,50 COP');
+  assert.equal(t.GC.util.plural(1, 'noche', 'noches'), '1 noche');
+});
