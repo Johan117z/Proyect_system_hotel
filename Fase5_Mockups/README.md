@@ -7,9 +7,9 @@ Aplicación web de demostración en HTML, CSS y JavaScript sin dependencias ni p
 
 Abra `index.html` con doble clic (`file://`). No requiere servidor ni instalación.
 
-- Los datos se guardan en `localStorage` del navegador (clave `gc_state_v3`); la sesión, en `sessionStorage` (`gc_session_v2`). Los datos del prototipo anterior (`gc_state_v2`) no se migran.
+- Los datos se guardan en `localStorage` del navegador (clave `gc_state_v5`); la sesión, en `sessionStorage` (`gc_session_v2`); la preferencia de tema, en `gc_theme`. Los datos guardados por versiones anteriores del prototipo no se migran.
 - Las tipografías web (Fraunces e Inter) se cargan de Google Fonts si hay conexión; sin ella se usan Georgia y la fuente del sistema.
-- `Restablecer demo` (solo administrador, con confirmación) reconstruye los datos de ejemplo con fechas relativas a hoy.
+- `Restablecer demo` (solo administrador, con confirmación) reconstruye los datos de ejemplo (40 habitaciones en 4 pisos, todo ficticio) con fechas relativas a hoy.
 
 ## Credenciales de demostración
 
@@ -35,26 +35,62 @@ Se edita en un solo archivo, `js/config/permissions.js`, y la aplican las reglas
 | Check-in, check-out y servicios | Sí | Sí |
 | Emitir facturas y registrar pagos | Sí | Sí |
 | Anular servicios y facturas | Sí | No |
+| Ver totales de ingresos y saldos de todo el hotel | Sí | No |
 | Usuarios, Tarifas y configuración, Auditoría | Sí | No |
 | Reporte de ocupación del día | Sí | Sí |
 | Reportes completos y exportación CSV | Sí | No |
 | Restablecer la demostración | Sí | No |
 
+La recepción no ve Facturado, Recaudado, Anulado ni saldos globales, ni en el Panel ni en Facturación. En su lugar ve **su turno** (lo que ella misma recibió hoy, por método) y **las facturas que emitió**. Dentro de la cuenta de una estadía sí ve las cifras y facturas de esa cuenta, porque las necesita para cobrar.
+
 ## Reglas de negocio
 
-**Habitaciones.** Estados Disponible, Ocupada, Limpieza y Mantenimiento. El mantenimiento tiene desde, hasta (ambos inclusive) y motivo, y solo bloquea dentro de ese rango. El check-out deja la habitación en Limpieza; «Marcar lista» la devuelve a Disponible.
+**Habitaciones.** Estados Disponible, Ocupada, Limpieza y Mantenimiento. El mantenimiento tiene desde, hasta (ambos inclusive) y motivo, y solo bloquea dentro de ese rango. El check-out deja la habitación en Limpieza; «Marcar lista» la devuelve a Disponible. El número es `piso × 100 + consecutivo`: el piso se elige de una lista y se sugiere el primer número libre. Capacidad, tarifa y cargo extra se heredan del tipo; cada uno puede sobrescribirse de forma explícita y la pantalla señala los valores propios.
+
+**Capacidad del hotel (supuestos de diseño, no son norma ni dato del hotel).** El administrador define tres límites dentro de estos rangos (`LIMITES` en `js/config/config.js`):
+
+| Parámetro | Rango permitido | Valor de la demo |
+| :--- | :---: | :---: |
+| Número de pisos | 1 a 30 | 4 |
+| Habitaciones máximas por piso | 1 a 99 | 12 |
+| Capacidad máxima por habitación | 1 a 12 | 6 |
+
+El tope de 99 habitaciones por piso viene del esquema de numeración. No se puede bajar un límite por debajo de lo que ya existe.
 
 **Disponibilidad.** Los rangos son semiabiertos `[entrada, salida)`: el día de salida queda libre. La salida debe ser posterior a la entrada y la entrada no puede ser anterior a hoy. Solo bloquean las reservas Pendiente y En estadía. «Disponibilidad en las fechas» y «Estado hoy» se muestran por separado.
 
-**Reservas.** Pendiente, En estadía, Finalizada, Cancelada (con motivo) y No-show. Una pendiente con entrada pasada se marca Vencida y genera alerta. Solo se editan las pendientes. El número de huéspedes no puede superar la capacidad.
+**Reservas.** Pendiente, En estadía, Finalizada, Cancelada (con motivo) y No-show. Una pendiente con entrada pasada se marca Vencida y genera alerta. Solo se editan las pendientes. El número de huéspedes no puede superar la capacidad. Si el titular ya tiene otra reserva en fechas que se cruzan, se avisa y solo se guarda tras confirmar. Filtros rápidos: Hoy (llegadas y salidas del día), Próximas y Vencidas.
 
 **Integridad.** No se elimina un registro con dependencias: el botón queda deshabilitado con el motivo y se ofrece «Desactivar». Toda acción destructiva pide confirmación.
 
-**Cuenta de la estadía.** Alojamiento noche por noche, cargo extra (una vez por estadía), servicios, impuestos y pagos. Se muestran siempre **Consumido a hoy** (noches iniciadas, cargo extra y servicios hasta hoy), **Proyectado a la salida** y **Saldo** (proyectado menos pagos). Tarifa e impuestos quedan congelados en el check-in.
+**Cuenta de la estadía.** Alojamiento noche por noche, cargo extra (una vez por estadía), servicios, impuestos y pagos. Se muestran **Consumido a hoy**, **Proyectado a la salida**, **Saldo a hoy** y **Saldo a la salida**. «Consumido a hoy» son las noches ya transcurridas (la primera cuenta desde el check-in), el cargo extra y los servicios registrados hasta hoy. Tarifa e impuestos quedan congelados en el check-in.
 
-**Check-out y facturación.** Se revisa la cuenta antes de confirmar. Por defecto exige todo facturado y saldo en cero. La salida anticipada recalcula las noches o cobra lo reservado, según la política. Las facturas no se modifican: solo se anulan con motivo y se conservan. Un consumo posterior genera una factura complementaria. Estados: Emitida, Pagada parcial, Pagada y Anulada. Los pagos pertenecen a la cuenta y se aplican a las facturas vigentes de la más antigua a la más reciente.
+**Facturación (decisión documentada).**
+- Por defecto una factura incluye **solo lo consumido a la fecha**.
+- Se permite emitir antes, pero queda rotulada **«Factura anticipada»**.
+- Regla de ajuste: ninguna factura se modifica. Si la estadía cambia, un administrador la anula con motivo y se emite una nueva. Mientras una factura anticipada vigente incluya noches no usadas, la salida anticipada no puede recalcularlas.
+- Un consumo posterior genera una factura complementaria. Estados: Emitida, Pagada parcial, Pagada y Anulada. Los pagos pertenecen a la cuenta y se aplican a las facturas vigentes de la más antigua a la más reciente.
 
-**Indicadores.** Ocupación = habitaciones ocupadas / operativas (sin mantenimiento). «Por cobrar» separa el saldo de facturas y las cuentas abiertas.
+**Cifras de dinero.** Panel, Facturación y Reportes usan el mismo cálculo (`js/domain/billing.js`):
+
+| Cifra | Definición |
+| :--- | :--- |
+| Facturado | Suma de las facturas vigentes |
+| Recaudado en facturas | Pagos aplicados a esas facturas |
+| Saldo de facturas | Facturado − Recaudado en facturas |
+| Anticipos sin facturar | Dinero recibido que aún no está aplicado a una factura vigente |
+| Cuentas abiertas | Cargos proyectados sin facturar, menos lo recibido sin aplicar |
+| Pagos recibidos (Reportes) | Dinero que entró en el rango, por fecha de pago |
+
+**Check-out.** Se revisa la cuenta antes de confirmar. Por defecto exige todo facturado y saldo en cero. El cobro (o la devolución) puede dividirse en varios métodos; una devolución debe sumar exactamente el saldo a favor. La salida anticipada recalcula las noches o cobra lo reservado, según la política.
+
+**Auditoría.** Registra las ediciones con valor anterior → nuevo, los intentos denegados y los inicios de sesión fallidos (nunca la clave). Se filtra por texto, usuario, acción y rango de fechas, y conserva los 2.000 registros más recientes.
+
+**Indicadores.** Ocupación = habitaciones ocupadas / operativas (sin mantenimiento).
+
+## Tema claro y oscuro
+
+La bombilla de la barra superior y del inicio de sesión cambia el tema: encendida es claro, apagada es oscuro. La elección se guarda; si nunca se eligió, se sigue `prefers-color-scheme`. Con `prefers-reduced-motion` el cambio es instantáneo. El revelado circular usa View Transitions; en navegadores sin esa función hay un fundido. Lo impreso sale siempre en tema claro.
 
 ## Estructura
 
@@ -72,28 +108,37 @@ Para conectar un backend, se reemplaza `js/data/repository.js` y las validacione
 
 ## Pruebas
 
-Reglas de negocio y datos de demostración (requiere Node):
+Reglas de negocio, datos de demostración y contraste (requiere Node):
 
 ```powershell
 node --test tests/rules.test.js tests/seed.test.js
 ```
 
-Contraste de los colores:
+Contraste de los colores en ambos temas:
 
 ```powershell
 node tests/contrast.js
 ```
 
-**Interfaz.** Playwright no está instalado en el equipo donde se desarrolló, así que la interfaz se revisa así:
+Interfaz sobre `file://` con Chrome o Edge sin ventana (requiere Node 22 o posterior; si el navegador está en otra ruta, defina `CHROME_PATH`):
 
-1. Abra `index.html`, restablezca la demo, pegue `tests/ui-check.js` en la consola y ejecute `await uiCheck()` a 1280, 1024 y 768 px.
-2. Ingrese como `recepcion`: no deben aparecer Usuarios, Tarifas ni Auditoría, y las acciones de administrador deben verse deshabilitadas.
-3. En Disponibilidad consulte un rango que empiece el día en que sale una estadía: la habitación debe aparecer disponible.
-4. En Calendario haga clic en un espacio libre y cree una reserva.
-5. En Estadías haga un check-out anticipado: sin pago debe bloquearse; con pago debe finalizar y dejar la habitación en Limpieza.
-6. Presione `Ctrl+K` y busque un huésped.
-7. En Facturación imprima una factura y revise la vista previa y la leyenda.
-8. Reduzca la ventana a menos de 768 px: el menú se abre como panel lateral y las tablas pasan a tarjetas.
+```powershell
+node tests/browser.js
+```
+
+Recorre los flujos y revisa desbordes, texto cortado y tamaño de controles con ambos roles y temas a 1280, 1024, 768 y 375 px. Con `--capturas CARPETA` guarda imágenes. La misma revisión puede hacerse a mano pegando `tests/ui-check.js` en la consola y ejecutando `await uiCheck()`.
+
+## Pendiente de validación normativa [Citar fuente aquí]
+
+En las pantallas operativas estos puntos se muestran como «Pendiente de validación normativa». Todos son parámetros editables; ninguno debe leerse como norma vigente.
+
+| Tema | Dónde | Fuente |
+| :--- | :--- | :--- |
+| Impuestos: tarifas, base y exenciones | Tarifas y configuración; cuenta de la estadía; factura | [Citar fuente aquí] |
+| Consentimiento de tratamiento de datos personales | Texto y exigencia; formulario de huésped | [Citar fuente aquí] |
+| Reporte de huéspedes extranjeros | Aviso y activación; huéspedes | [Citar fuente aquí] |
+| Facturación electrónica (DIAN) y leyenda de la factura | Vista e impresión de la factura | [Citar fuente aquí] |
+| Devolución de anticipos | Reserva cancelada o No-show con anticipo | [Citar fuente aquí] |
 
 ## Relación con las demás fases
 
@@ -103,7 +148,21 @@ Este prototipo es una propuesta de evolución. El SRS v2.0 define una aplicació
 | :--- | :--- |
 | RN-09 | El check-out exige saldo en cero por defecto; la exigencia es configurable |
 | RN-11 | La cuenta liquida noche por noche, admite salida anticipada, noches excedidas e impuestos configurables |
-| RN-12 | Las facturas se anulan con motivo y puede haber varias por estadía (complementarias) |
+| RN-12 | Las facturas se anulan con motivo y puede haber varias por estadía (complementarias y anticipadas) |
 | Estados | Limpieza y Mantenimiento van separados; se agrega No-show |
+
+Cambios conceptuales que el SRS tendría que recoger:
+
+| Tema | Cambio |
+| :--- | :--- |
+| Configuración del hotel | Nuevos parámetros: pisos, habitaciones por piso y capacidad máxima, con la regla de no reducir por debajo de lo existente |
+| Habitación | El número se deriva del piso; capacidad, tarifa y cargo extra se heredan del tipo con sobrescritura marcada |
+| Pago | Registra qué usuario lo recibió; un check-out puede generar varios pagos o devoluciones |
+| Factura | Registra quién la emitió; se agrega el tipo Anticipada con su regla de ajuste |
+| Indicadores de dinero | Se separan Facturado, Recaudado en facturas, Saldo, Anticipos sin facturar y Cuentas abiertas |
+| Roles | Nuevo permiso para ver totales del hotel; la recepción se limita a su turno y sus facturas |
+| Reserva | Aviso y confirmación ante solape del mismo titular |
+| Auditoría | Valor anterior → nuevo, intentos denegados, inicios fallidos y filtros |
+| Interfaz (requisito no funcional) | Tema claro y oscuro con preferencia persistente, contraste AA en ambos e impresión en claro |
 
 La visualización inicial en Figma está enlazada en [Mockup Hotel.md](Mockup%20Hotel.md).

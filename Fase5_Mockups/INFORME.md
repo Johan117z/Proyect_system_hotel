@@ -1,6 +1,46 @@
 # Informe de cierre
 
-Verificado el 2026-12-05: 31 de 31 pruebas de Node; 50 de 50 pares de contraste; `tests/ui-check.js` sin hallazgos a 1280, 1024, 768 y 375 px (12 pantallas y 7 modales) en el navegador integrado (Chromium); la pantalla de inicio carga por `file://` en Chrome sin interfaz.
+## Segunda ronda (bloques A, B y C)
+
+Verificado el 2026-12-05: 43 de 43 pruebas de Node; 209 de 209 pares de contraste (temas claro y oscuro); `node tests/browser.js` sin problemas en Chrome sin ventana sobre `file://` (flujos de los tres bloques y 16 recorridos: dos roles, dos temas y cuatro anchos).
+
+| Hallazgo | Estado | Nota |
+| :--- | :--- | :--- |
+| A1 · Capacidad del hotel editable | Corregido | Rangos documentados como supuestos de diseño; bloquea reducir bajo lo existente |
+| A2 · Alta de habitación | Corregido | Piso de lista, número sugerido, herencia con sobrescritura, miles al escribir |
+| A3 · Escala a 40 habitaciones | Corregido | Filtros, mapa compacto, paginación; el calendario muestra todas agrupadas por piso |
+| B1 · Cálculo de dinero | Corregido | Una función; prueba de Facturado − Recaudado = Saldo |
+| B2 · Recepción veía totales | Corregido | Regla, interfaz y prueba; conserva las cifras de cada cuenta para poder cobrar |
+| B3 · Factura antes de consumir | Corregido | Solo lo consumido, o «Factura anticipada» con regla de anulación |
+| B4 · Saldo a hoy y a la salida | Corregido | |
+| B5 · Solape del mismo huésped | Corregido | Aviso y confirmación |
+| B6 · Auditoría | Corregido | Anterior → nuevo, denegados, inicios fallidos y filtros |
+| B7 · Marcas de cita en pantalla | Corregido | Texto neutro con ícono; la marca queda en README e informe y en comentarios del código |
+| B8 · Validación al abrir | Corregido | Solo al salir del campo o al enviar |
+| B9 · Cobro en check-out | Corregido | Botones de segmento y pago dividido; «Registrar pago» fuera del check-out sigue con lista |
+| B10 · Alta de huésped en la reserva | Corregido | El botón va bajo el buscador, porque la lista nativa no admite botones |
+| B11 · Menú cortado en pantallas bajas | Corregido | Probado a 800 y 600 px de alto; en pantallas aún más bajas el menú se desplaza |
+| B12 · Gráficos | Corregido | En tema claro dos colores de la barra no llegan a 3:1; la leyenda con valores lo compensa |
+| B13 · Check-in, acciones y filtros | Corregido | |
+| B14 · Ícono de clave | Corregido | |
+| C1 y C2 · Bombilla y animación | Corregido | La fluidez de la animación debe juzgarla una persona; las pruebas comprueban estados, no estética |
+| C3 · Revelado circular y sin parpadeo | Parcial | Revelado visto en Chrome; el fundido alterno y la ausencia de parpadeo al cargar no se comprobaron visualmente |
+| C4 y C5 · Preferencia y accesibilidad | Corregido | Falta prueba con lector de pantalla |
+| C6 y C7 · Tokens y revisión en ambos temas | Parcial | Contraste y pantallas verificados en Chrome; los selectores de fecha y las barras de desplazamiento dependen de cada navegador |
+| Impresión en tema claro | Parcial | Verificados los colores en modo de impresión emulado; falta una impresión real o a PDF |
+| Firefox y Safari | Pendiente | No se probaron |
+| Seguridad del inicio de sesión y concurrencia | Pendiente | Requieren backend |
+
+### Supuestos de esta ronda (para confirmar)
+
+1. Los rangos de capacidad (1–30 pisos, 1–99 habitaciones por piso, 1–12 personas) son de diseño.
+2. «Consumido a hoy» no incluye la noche de hoy, salvo que sea la primera. Con los datos de la demo, la cuenta de Luis muestra $ 780.000 (antes $ 1.130.000).
+3. La recepción puede ver las cifras de una cuenta concreta, pero no sumas del hotel.
+4. «Hoy» en reservas reúne las llegadas pendientes de hoy y las salidas de hoy.
+
+## Primera ronda
+
+Estado al cierre de la primera ronda; donde la segunda difiere, vale la segunda. Verificado: 31 de 31 pruebas de Node; 50 de 50 pares de contraste; `tests/ui-check.js` sin hallazgos a 1280, 1024, 768 y 375 px (12 pantallas y 7 modales) en el navegador integrado (Chromium); la pantalla de inicio carga por `file://` en Chrome sin interfaz.
 
 ## Hallazgos y estado
 
@@ -52,6 +92,8 @@ Verificado el 2026-12-05: 31 de 31 pruebas de Node; 50 de 50 pares de contraste;
 14. Los datos de ejemplo tienen **4 facturas** (2 pagadas, 1 parcial, 1 anulada) en lugar de 3: la estadía con factura anulada necesitó una nueva para cerrar con saldo cero.
 
 ## Puntos marcados [Citar fuente aquí]
+
+Desde la segunda ronda las pantallas muestran «Pendiente de validación normativa».
 
 | Tema | Dónde |
 | :--- | :--- |

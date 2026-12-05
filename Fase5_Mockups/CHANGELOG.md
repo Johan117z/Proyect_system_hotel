@@ -1,5 +1,33 @@
 # Cambios del prototipo (Fase 5)
 
+## 3.0.0 — 2026-12-05
+
+### Capacidad y modelo
+- Sección «Capacidad del hotel» con límites editables.
+- Piso de lista, número sugerido, herencia del tipo con sobrescritura visible e importes con separador de miles.
+- Demo de 40 habitaciones en 4 pisos; filtros por piso y estado, mapa compacto, paginación y sin desplazamientos anidados.
+
+### Dinero, roles y reglas
+- Un solo cálculo de dinero para Panel, Facturación y Reportes; anticipos separados de lo recaudado en facturas.
+- La recepción ya no ve totales del hotel: ve su turno y sus facturas.
+- Las facturas incluyen solo lo consumido, salvo las rotuladas como anticipadas.
+- «Consumido a hoy» cambia de definición (noches transcurridas, con mínimo una); estadías con saldo a hoy y saldo a la salida.
+- Aviso de reservas solapadas del mismo titular; pago dividido en el check-out.
+- Auditoría con anterior → nuevo, inicios fallidos, filtros y 2.000 registros.
+
+### Experiencia
+- «Pendiente de validación normativa» en pantallas; las marcas de cita quedan en la documentación.
+- Validación al salir del campo o al enviar; alta de huésped desde la reserva.
+- Menú lateral con secciones plegables y tooltips; filtros rápidos de reservas; acciones iguales en todas las filas.
+- Eje del gráfico autoescalado, barra de recaudo por método y clave con el ícono dentro del campo.
+
+### Tema oscuro
+- Bombilla con cadena, animaciones, revelado circular, preferencia guardada y respeto de las preferencias del sistema.
+
+### Datos y pruebas
+- Nueva clave de almacenamiento (`gc_state_v5`); los datos anteriores no se migran.
+- 43 pruebas de reglas y datos, 209 pares de contraste en dos temas y pruebas de interfaz sobre `file://` (`tests/browser.js`).
+
 ## 2.0.0 — 2026-12-05
 
 ### Arquitectura
