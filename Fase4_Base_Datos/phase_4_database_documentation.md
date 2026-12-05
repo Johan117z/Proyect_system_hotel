@@ -66,7 +66,16 @@ Inheritance is mapped as a **single table**: `type` acts as the discriminator co
 
 Index `ix_reservations_overlap (room_id, status, check_in_date, check_out_date)` supports the RN-05 / RN-07 overlap query.
 
-Triggers `trg_reservations_no_overlap_insert` and `trg_reservations_no_overlap_update` reject overlapping `PENDING` / `ACTIVE` reservations of the same room (RN-05); the update trigger also rejects `COMPLETED` without a paid invoice (RN-09). They do not lock rows, so concurrent sessions are still not covered (risk R-04).
+Triggers `trg_reservations_no_overlap_insert` and `trg_reservations_no_overlap_update` reject overlapping `PENDING` / `ACTIVE` reservations of the same room (RN-05); the update trigger also rejects `COMPLETED` without a paid invoice (RN-09). The triggers do not lock rows; the REST API covers concurrent reservations with the `code_sequences` lock (below).
+
+#### `code_sequences` — counter for the reservation code
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `name` | VARCHAR(30) | PK | Counter name (`reservation`) |
+| `next_value` | INT UNSIGNED | NOT NULL, > 0 | Next `NNN` for `RES-YYYY-NNN` |
+
+The REST API reads this row with `SELECT ... FOR UPDATE` as the first statement when it creates a reservation. The row lock makes concurrent reservations wait for each other, so two requests never get the same code and cannot both pass the RN-05 overlap check. If the reservation is rejected, the transaction rolls back and the number is not lost.
 
 ### 4. `additional_services` — class `AdditionalService`
 
@@ -136,6 +145,7 @@ The history rows are inserted in the real order of the flow (stay `ACTIVE` → s
 | 2.1 | Triggers for date overlap, invoicing only active stays, and unchangeable services and payments | RN-05, RF-14, RN-12 and RN-09 enforced in the database |
 | 2.1 | Seed dates relative to `CURDATE()` | The pending reservation no longer expires |
 | 2.1 | Rule codes renamed (`BR-xx` → `RN-xx`) | One rule list, as in the SRS v2.0 |
+| 2.2 | Added `code_sequences` | Concurrent reservations got duplicate codes (`count() + 1`) and could skip the overlap check |
 
 ## 🚀 Deployment & Execution Instructions
 
