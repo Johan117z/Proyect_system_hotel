@@ -30,8 +30,9 @@ function results() {
   if (Object.keys(errors).length) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>${esc(Object.values(errors)[0])}</span></div>`;
   const r = P.range(a.desde, a.hasta);
   const rows = r.dias.slice().reverse().map(d => ({ cells: [fmtDate(d.fecha), `${d.porcentaje} %<div class="small">${d.ocupadas} de ${d.operativas}</div>`, money(d.facturado), money(d.recaudado), money(d.saldo), money(d.pagos)] }));
-  const page = ui.paginate('report', rows);
+  const page = ui.isPhone() ? null : ui.paginate('report', rows);
   const card = (icon, label, value, sub, tip) => ui.kpi({ icon, label, value: money(value), money: true, sub, tip });
+  const days = page ? null : ui.m.reportDays(ui.paginate('report', r.dias.slice().reverse(), 7));
   return `<div class="kpis three">
       ${ui.kpi({ icon: 'chart', label: 'Ocupación promedio', value: `${r.ocupacion} %`, sub: `${r.nochesOcupadas} de ${r.nochesDisponibles} noches-habitación`, tip: 'Noches ocupadas dividido entre noches disponibles de habitaciones operativas.' })}
       ${card('file', 'Facturado', r.facturado, 'facturas emitidas en el rango', 'Facturas vigentes emitidas en el rango.')}
@@ -41,7 +42,7 @@ function results() {
       ${card('key', 'Anticipos sin facturar', r.anticipos, 'situación a hoy', 'Anticipos y abonos aún no aplicados a ninguna factura vigente.')}
     </div>
     ${ui.methodBar(r.porMetodo)}
-    ${ui.table({ label: 'Ocupación e ingresos por día', cls: 'dense', cols: [{ h: 'Fecha' }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true, tab: false }, { h: 'Saldo', num: true }, { h: 'Pagos recibidos', num: true }], rows: page.items })}${page.nav}`;
+    ${days || ui.table({ label: 'Ocupación e ingresos por día', cls: 'dense', cols: [{ h: 'Fecha' }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true, tab: false }, { h: 'Saldo', num: true }, { h: 'Pagos recibidos', num: true }], rows: page.items }) + page.nav}`;
 }
 
 function render() {

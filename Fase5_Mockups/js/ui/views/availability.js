@@ -20,6 +20,7 @@ function results() {
   const list = V.availability(db, a.entrada, a.salida, { huespedes: a.huespedes, tipo: a.tipo });
   const free = list.filter(x => x.disponible).length;
   const page = ui.paginate('availability', list);
+  if (ui.isPhone()) return ui.m.availability(a, free, page);
   const rows = page.items.map(x => {
     const q = x.cotizacion, r = x.room;
     return { cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">${esc(r.tipo)} · capacidad ${r.capacidad}</div>`,

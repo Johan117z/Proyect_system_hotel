@@ -36,7 +36,7 @@ function filterButton(key) {
 }
 const searchField = (id, value, label, placeholder) => `<label class="m-search"><span>${esc(label)}</span><span class="m-search-box">${ico('search', 18)}<input id="${id}" type="search" value="${esc(value || '')}" placeholder="${esc(placeholder || '')}" autocomplete="off" enterkeyhint="search"></span></label>`;
 // items: [[valor, texto, cantidad]]
-const quickChips = (label, act, current, items) => `<div class="m-chips" role="group" aria-label="${esc(label)}">${items.map(([v, l, n]) => `<button type="button" class="m-chip" data-act="${act}" data-id="${esc(v)}" aria-pressed="${String(current) === String(v)}">${String(current) === String(v) ? ico('check', 14) : ''}<span>${esc(l)}</span>${n === undefined ? '' : `<em>${n}</em>`}</button>`).join('')}</div>`;
+const quickChips = (label, act, current, items) => `<div class="m-chips" role="group" aria-label="${esc(label)}">${items.map(([v, l, n]) => `<button type="button" class="m-chip" data-act="${act}" data-id="${esc(v)}" data-quickf="${esc(v)}" aria-pressed="${String(current) === String(v)}">${String(current) === String(v) ? ico('check', 14) : ''}<span>${esc(l)}</span>${n === undefined ? '' : `<em>${n}</em>`}</button>`).join('')}</div>`;
 function openFilters(key) {
   const def = sheets[key];
   ui.openModal({

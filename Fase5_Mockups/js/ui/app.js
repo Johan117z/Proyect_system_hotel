@@ -152,7 +152,7 @@ function showApp(opts) {
 }
 function logout(reason) {
   GC.auth.end(reason);
-  Object.assign(ui.state, { view: 'panel', avail: null, report: null, calStart: null, guestQuery: '', auditQuery: '', auditUser: '', auditAction: '', auditFrom: '', auditTo: '', pages: {} });
+  Object.assign(ui.state, { view: 'panel', avail: null, report: null, calStart: null, calMode: 'dia', calDay: null, calFloor: '', calState: '', mapFloor: '', mapState: '', resQuery: '', resQuick: '', resFilter: 'Todas', cfgOpen: {}, guestQuery: '', auditQuery: '', auditUser: '', auditAction: '', auditFrom: '', auditTo: '', pages: {} });
   showLogin();
 }
 Object.assign(ui, { showLogin, showApp, logout });

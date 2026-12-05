@@ -98,9 +98,19 @@ function actions(db, r) {
   return btn({ act: 'room.edit', id: r.id, label: 'Editar', icon: 'edit', reason: asleep }) + menu(items, `Más acciones de la habitación ${r.numero}`);
 }
 
+function manageItems(db, r) {
+  const off = r.activo === false, asleep = off ? 'Reactive la habitación primero' : '';
+  return [off ? { act: 'room.activate', id: r.id, label: 'Reactivar', icon: 'refresh' } : { act: 'room.edit', id: r.id, label: 'Editar', icon: 'edit' },
+    { act: 'room.maint', id: r.id, label: r.mantenimiento ? 'Cambiar mantenimiento' : 'Programar mantenimiento', icon: 'wrench', reason: asleep },
+    { act: 'room.maintEnd', id: r.id, label: 'Finalizar mantenimiento', icon: 'check', reason: asleep || (r.mantenimiento ? '' : 'No tiene mantenimiento programado') },
+    { act: 'room.deactivate', id: r.id, label: 'Desactivar', icon: 'power', reason: off ? 'Ya está desactivada' : R.deactivateBlockReason(db, r.id) },
+    { act: 'room.delete', id: r.id, label: 'Eliminar', icon: 'trash', danger: true, reason: R.deleteBlockReason(db, r.id) }];
+}
+
 function render() {
   const db = GC.repo.db, s = ui.state, all = db.rooms.slice().sort(GC.util.byNumber);
   const list = all.filter(r => (s.showInactiveRooms || r.activo !== false) && (!s.roomFloor || r.piso === Number(s.roomFloor)) && (!s.roomState || (r.activo !== false && R.statusToday(r) === s.roomState)));
+  if (ui.isPhone()) return ui.m.rooms({ db, all, list, manageItems });
   const page = ui.paginate('rooms', list);
   const own = (r, k) => (R.isOwn(db, r, k) ? '<div class="small own-mark">Valor propio</div>' : '');
   const rows = page.items.map(r => {

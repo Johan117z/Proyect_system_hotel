@@ -30,6 +30,7 @@ function viewUsers() {
   const rows = db.users.map(u => ({ cls: u.activo === false ? 'inactive' : '', cells: [`<strong>${esc(u.nombre)}</strong>`, esc(u.user), GC.ROLES[u.role], badge(u.activo === false ? 'Desactivado' : 'Activo'),
     ui.rowActions(btn({ act: 'user.edit', id: u.id, label: 'Editar', icon: 'edit' }) + menu([u.activo === false ? { act: 'user.activate', id: u.id, label: 'Reactivar', icon: 'refresh' } : { act: 'user.deactivate', id: u.id, label: 'Desactivar', icon: 'power', danger: true, reason: A.userBlockReason(db, u.id) }], `Más acciones de ${u.user}`))] }));
   const matrix = Object.values(GC.PERMISSIONS).map(p => ({ cells: [esc(p.label), ...Object.keys(GC.ROLES).map(r => p.roles.includes(r) ? `<span class="yes">${ui.ico('check', 15)} Sí</span>` : `<span class="no">${ui.ico('x', 15)} No</span>`)] }));
+  if (ui.isPhone()) return ui.m.users(db);
   return `<div class="view-head"><p class="lead">${plural(db.users.length, 'usuario', 'usuarios')}</p><div class="toolbar">${btn({ act: 'user.new', label: 'Nuevo usuario', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
     ${table({ label: 'Usuarios', cols: [{ h: 'Nombre' }, { h: 'Usuario', tab: false }, { h: 'Rol' }, { h: 'Estado' }, { h: '', actions: true }], rows })}
     <h2 class="section-title">Matriz de permisos</h2>
@@ -93,11 +94,14 @@ function viewConfig() {
   const taxes = s.impuestos.map(t => ({ cells: [`<strong>${esc(t.nombre)}</strong><div>${ui.pending()}</div>`, `${t.tasa} %`, t.aplica.map(k => ({ alojamiento: 'Alojamiento', cargo: 'Cargo extra', servicio: 'Servicios' }[k])).join(', '), badge(t.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'tax.edit', id: t.id, label: 'Editar', icon: 'edit' }))] }));
   const cat = s.servicios.map(x => ({ cells: [esc(x.nombre), money(x.precio), badge(x.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'catalog.edit', id: x.id, label: 'Editar', icon: 'edit' }))] }));
   const used = A.capacityUsage(db), LIM = GC.config.LIMITES;
-  const limit = (k, label) => field({ label, control: input(k, s.capacidad[k], `type="number" min="${LIM[k][0]}" max="${LIM[k][1]}"`), hint: `Permitido: ${LIM[k][0]} a ${LIM[k][1]}. En uso hoy: ${used[k]}.` });
-  return `<h2 class="section-title">Capacidad del hotel</h2>
-    <form id="capacityForm" class="panel" novalidate><div class="form-grid three">
+  const limit = (k, label) => field({ label, control: input(k, s.capacidad[k], `type="number" inputmode="numeric" min="${LIM[k][0]}" max="${LIM[k][1]}"`), hint: `Permitido: ${LIM[k][0]} a ${LIM[k][1]}. En uso hoy: ${used[k]}.` });
+  const capacity = `<form id="capacityForm" class="panel" novalidate><div class="form-grid three">
       ${limit('pisos', 'Número de pisos')}${limit('habitacionesPorPiso', 'Habitaciones máximas por piso')}${limit('capacidadMaxima', 'Capacidad máxima por habitación')}
-    </div><div id="capacityError" class="form-error" role="alert" hidden></div><div class="btn-row"><button type="submit" class="btn btn-primary">Guardar capacidad</button></div></form>
+    </div><div id="capacityError" class="form-error" role="alert" hidden></div><div class="btn-row"><button type="submit" class="btn btn-primary">Guardar capacidad</button></div></form>`;
+  const policies = policyForm(s, p);
+  if (ui.isPhone()) return ui.m.config(db, capacity, policies);
+  return `<h2 class="section-title">Capacidad del hotel</h2>
+    ${capacity}
     ${head('Tipos de habitación y tarifas', 'type.new', 'Nuevo tipo')}
     ${table({ label: 'Tipos de habitación', cols: [{ h: 'Tipo' }, { h: 'Capacidad', num: true }, { h: 'Tarifa base', num: true }, { h: 'Cargo extra por estadía', num: true }, { h: '', actions: true }], rows: types })}
     ${head('Impuestos', 'tax.new', 'Nuevo impuesto')}
@@ -105,7 +109,10 @@ function viewConfig() {
     ${head('Catálogo de servicios', 'catalog.new', 'Nuevo servicio')}
     ${table({ label: 'Catálogo de servicios', cols: [{ h: 'Servicio' }, { h: 'Precio', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: cat })}
     <h2 class="section-title">Políticas y textos</h2>
-    <form id="policyForm" class="panel" novalidate><div class="form-grid">
+    ${policies}`;
+}
+function policyForm(s, p) {
+  return `<form id="policyForm" class="panel" novalidate><div class="form-grid">
       ${field({ label: 'Salida anticipada (opción por defecto)', control: select('salidaAnticipada', [['recalcular', 'Recalcular noches'], ['cobrar', 'Cobrar lo reservado']], p.salidaAnticipada) })}
       ${field({ label: 'Minutos de inactividad para cerrar sesión', control: input('minutosInactividad', p.minutosInactividad, 'type="number" min="1" max="240"') })}
       ${check({ name: 'exigirSaldoCero', label: 'Exigir cuenta en cero para el check-out', checked: p.exigirSaldoCero, span: true })}
@@ -153,10 +160,12 @@ function auditTable() {
   if (f.desde && f.hasta && f.hasta < f.desde) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>La fecha final no puede ser anterior a la inicial</span></div>`;
   const list = A.auditLog(f), page = ui.paginate('audit', list, 25);
   const changes = c => (c && c.length ? `<ul class="changes">${c.map(x => `<li><b>${esc(x.campo)}:</b> ${esc(x.antes)} <span aria-hidden="true">→</span><span class="sr-only"> cambió a </span> ${esc(x.despues)}</li>`).join('')}</ul>` : '<span class="small">—</span>');
+  if (ui.isPhone()) return ui.m.auditList(list, page);
   return `<p class="small" role="status">${plural(list.length, 'registro', 'registros')}</p>` +
     table({ label: 'Bitácora de auditoría', cls: 'dense', cols: [{ h: 'Fecha y hora' }, { h: 'Usuario' }, { h: 'Acción' }, { h: 'Registro' }, { h: 'Anterior → nuevo' }], rows: page.items.map(a => ({ cells: [fmtDateTime(a.fecha), esc(a.usuario), esc(a.accion), `${esc(a.entidad)}<div class="small">${esc(a.detalle)}</div>`, changes(a.cambios)] })), empty: 'Sin registros para estos filtros' }) + page.nav;
 }
 function viewAudit() {
+  if (ui.isPhone()) return ui.m.audit(auditTable());
   const facets = A.auditFacets(), s = ui.state;
   return `<p class="small">${ui.ico('lock', 14)} Solo lectura. Se conservan los 2.000 registros más recientes.</p>
     <div class="panel filters audit-filters">

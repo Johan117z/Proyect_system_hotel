@@ -32,9 +32,10 @@ function roomTile(db, r) {
 }
 function roomModal(id) {
   const db = GC.repo.db, r = db.rooms.find(x => x.id === id), i = roomInfo(db, r);
-  const act = i.st === 'Limpieza' ? btn({ act: 'room.ready', id, label: 'Marcar lista', icon: 'check', variant: 'success', size: 'md' })
+  const reserve = v => btn({ act: 'dash.reserve', id, label: 'Reservar', icon: 'plus', variant: v, size: 'md' });
+  const act = i.st === 'Limpieza' ? btn({ act: 'room.ready', id, label: 'Marcar lista', icon: 'check', variant: 'success', size: 'md' }) + (ui.isPhone() ? reserve('ghost') : '')
     : i.stay ? btn({ act: 'stay.folio', id: i.stay.id, label: 'Ver cuenta', icon: 'wallet', variant: 'primary', size: 'md' })
-      : i.st === 'Disponible' ? btn({ act: 'dash.reserve', id, label: 'Reservar', icon: 'plus', variant: 'primary', size: 'md' }) : '';
+      : i.st === 'Disponible' ? reserve('primary') : '';
   ui.openModal({ title: `Habitación ${r.numero}`, saveLabel: null, cancelLabel: 'Cerrar', footerExtra: act,
     body: `<div class="chips">${badge(i.st)}</div><dl class="meta"><div><dt>Tipo</dt><dd>${esc(r.tipo)} · capacidad ${r.capacidad}</dd></div><div><dt>Tarifa por noche</dt><dd>${money(r.tarifa)}</dd></div><div><dt>Situación</dt><dd>${esc(i.line1)}${i.line2 ? `<br>${esc(i.line2)}` : ''}</dd></div></dl>` });
 }
@@ -72,14 +73,17 @@ function render() {
   const map = allFloors.filter(p => rooms.some(r => r.piso === p)).map(p => `<div class="floor"><h3 class="floor-name">Piso ${p}</h3><div class="rack">${rooms.filter(r => r.piso === p).map(r => roomTile(db, r)).join('')}</div></div>`).join('');
   const mapHead = `<div class="view-head map-head"><h2 class="section-title">Mapa de habitaciones</h2><div class="toolbar">${ui.filter('mapFloor', [['', 'Todos los pisos'], ...allFloors.map(p => [p, `Piso ${p}`])], 'Filtrar el mapa por piso')}
     ${ui.filter('mapState', [['', 'Todos los estados'], ...['Disponible', 'Ocupada', 'Limpieza', 'Mantenimiento'].map(x => [x, `${x} (${all.filter(r => GC.rooms.statusToday(r) === x).length})`])], 'Filtrar el mapa por estado')}</div></div>`;
+  if (ui.isPhone()) return ui.m.panel({ d, u, kpis, arrivals, departures, alerts, rooms: all, floors: allFloors, tile: r => roomTile(db, r), hello: greeting(), guestList, perms: permsHTML(u) });
   return `<div class="hello"><h2>${greeting()}, ${esc(u.nombre.split(' ')[0])}</h2><p class="muted">Así está el hotel hoy, ${fmtDate(GC.clock.today())}.</p></div>
     <div class="kpis">${kpis}</div>
     <div class="dash-grid">${guestList('Llegadas de hoy', arrivals, 'No hay llegadas programadas para hoy.')}${guestList('Salidas de hoy', departures, 'No hay salidas programadas para hoy.')}
       <section class="panel"><h2 class="panel-title">Alertas</h2>${alerts.length ? `<ul class="alert-list">${alerts.join('')}</ul>` : '<p class="muted">Sin alertas.</p>'}</section></div>
     ${ui.occupancyChart ? `<section class="panel chart-panel"><h2 class="panel-title">Ocupación de los últimos 7 días</h2>${ui.occupancyChart(d.semana)}</section>` : ''}
     ${mapHead}${map || ui.empty(all.length ? 'Ninguna habitación coincide con los filtros' : 'No hay habitaciones registradas')}
-    <details class="panel perms"><summary>Permisos de su rol · ${GC.ROLES[u.role]}</summary><div class="perm-list">${Object.entries(GC.PERMISSIONS).map(([k, p]) => `<span class="perm ${GC.auth.can(k) ? 'yes' : 'no'}">${ui.ico(GC.auth.can(k) ? 'check' : 'lock', 13)}<span>${esc(p.label)}</span></span>`).join('')}</div></details>`;
+    ${permsHTML(u)}`;
 }
+const permsHTML = u => `<details class="panel perms"><summary>Permisos de su rol · ${GC.ROLES[u.role]}</summary><div class="perm-list">${Object.entries(GC.PERMISSIONS).map(([k, p]) => `<span class="perm ${GC.auth.can(k) ? 'yes' : 'no'}">${ui.ico(GC.auth.can(k) ? 'check' : 'lock', 13)}<span>${esc(p.label)}</span></span>`).join('')}</div></details>`;
+Object.assign(ui, { roomInfo, roomSheet: roomModal });
 
 ui.views.panel = { title: 'Panel', section: 'Inicio', icon: 'grid', render };
 })(window);

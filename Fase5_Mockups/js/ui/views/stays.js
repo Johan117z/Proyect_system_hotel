@@ -32,6 +32,7 @@ function folioLines(f, withActions) {
     : `<tr><td></td><td colspan="5" class="small">Sin impuestos activos (se configuran en Tarifas y configuración). ${ui.pending()}</td></tr>`;
   const pays = f.pagos.length ? f.pagos.map(p => `<tr><td>${fmtDate(p.fecha)}</td><td>${esc(p.tipo)} · ${esc(p.metodo)}</td><td></td><td></td><td class="num">${money(-p.monto)}</td><td></td></tr>`).join('') : '<tr><td></td><td colspan="5" class="small">Sin pagos registrados.</td></tr>';
   const voided = f.anulados.length ? `<details class="voided"><summary>${plural(f.anulados.length, 'servicio anulado', 'servicios anulados')}</summary><ul>${f.anulados.map(a => `<li><s>${esc(a.concepto)} · ${money(a.cantidad * a.valorUnit)}</s> — ${esc(a.anulado.motivo)} (${fmtDate(a.anulado.fecha)}, ${esc(a.anulado.usuario)})</li>`).join('')}</ul></details>` : '';
+  if (ui.isPhone()) return ui.m.folio(f, withActions) + voided;
   return `<div class="table-wrap plain"><table class="table folio"><caption class="sr-only">Detalle de la cuenta</caption>
     <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col" class="num">Cant.</th><th scope="col" class="num">Valor unitario</th><th scope="col" class="num">Valor</th><th scope="col">Factura</th></tr></thead>
     <tbody>${section('Alojamiento noche a noche', 'alojamiento')}${section('Cargo extra', 'cargo')}${section('Servicios', 'servicio')}
@@ -51,8 +52,11 @@ function folioModal(id) {
     + ui.btn({ act: 'stay.issue', id, label: f.facturas.length ? 'Emitir cargo complementario' : 'Emitir factura', icon: 'file', reason: f.sinFacturar.lineas.length ? '' : 'No hay cargos pendientes por facturar' });
 
   const invoices = db.invoices.filter(i => i.estadiaId === id);
+  const phone = ui.isPhone();
   ui.openModal({
-    title: `Cuenta · ${GC.guests.name(db, s.huespedId)} · Hab. ${room.numero}`, wide: true, saveLabel: null, cancelLabel: 'Cerrar',
+    title: `Cuenta · ${GC.guests.name(db, s.huespedId)} · Hab. ${room.numero}`, wide: true, full: true, saveLabel: null, cancelLabel: 'Cerrar',
+    footerTop: phone ? ui.m.dueBar(f.saldo < 0 ? 'Saldo a favor' : 'Saldo a la salida', Math.abs(f.saldo)) : '',
+    footerExtra: phone && open ? ui.btn({ act: 'stay.checkout', id, label: f.saldo > 0 ? 'Cobrar y cerrar cuenta' : 'Cerrar cuenta', icon: 'arrowout', variant: 'primary', size: 'md' }) : '',
     body: `${figures(f)}<div class="btn-row">${buttons}</div>${folioLines(f, true)}
       ${invoices.length ? `<h3 class="sub-title">Facturas de esta cuenta</h3><div class="btn-row">${invoices.map(i => ui.btn({ act: 'inv.open', id: i.id, label: `${i.numero} · ${GC.billing.status(db, i).estado} · ${money(i.total)}`, icon: 'file' })).join('')}</div>` : ''}`
   });
@@ -160,8 +164,11 @@ function checkOutModal(stayId, politica) {
   const late = pv.vencida ? `<div class="notice warn">${ui.ico('alert', 16)}<span>Check-out vencido desde el ${fmtDate(pv.reserva.salida)}: las noches adicionales se incluyen en la cuenta.</span></div>` : '';
   const needsInvoice = f.sinFacturar.lineas.length > 0, diff = pv.saldo;
   const split = splitPayment(Math.abs(diff), diff > 0 && !pv.exigeSaldoCero);
+  const phone = ui.isPhone();
   ui.openModal({
-    title: `Check-out · ${GC.guests.name(db, s.huespedId)} · Hab. ${room.numero}`, wide: true, saveLabel: 'Confirmar check-out',
+    title: `Check-out · ${GC.guests.name(db, s.huespedId)} · Hab. ${room.numero}`, wide: true, full: true,
+    saveLabel: !phone ? 'Confirmar check-out' : diff > 0 ? 'Cobrar y cerrar cuenta' : diff < 0 ? 'Devolver y cerrar cuenta' : 'Cerrar cuenta',
+    footerTop: phone ? ui.m.dueBar(diff < 0 ? 'Saldo a favor por devolver' : 'Saldo por cobrar', Math.abs(diff)) : '',
     body: `${late}${early}${figures(f)}${folioLines(f, false)}
       <h3 class="sub-title">Para cerrar la cuenta</h3>
       ${needsInvoice ? ui.check({ name: 'emitir', label: `Emitir ${f.facturas.length ? 'cargo complementario' : 'factura'} por ${money(pv.porFacturar)}`, checked: true }) : '<p class="small">Todos los cargos ya están facturados.</p>'}
@@ -218,6 +225,7 @@ function render() {
   const ready = db.reservations.filter(r => r.estado === 'Pendiente' && r.entrada <= t).sort((a, b) => a.entrada.localeCompare(b.entrada));
   const expired = ready.filter(V.isExpired);
   const active = S.active(db), done = db.stays.filter(s => s.estado === 'Finalizada').sort((a, b) => b.checkOut.localeCompare(a.checkOut));
+  if (ui.isPhone()) return ui.m.stays({ db, ready, expired, active, done });
   const readyRows = ready.map(r => {
     const room = roomOf(db, r.habitacionId);
     return { cells: [`<strong>${V.code(r)}</strong>${V.isExpired(r) ? ` ${badge('Vencida')}` : ''}`, esc(GC.guests.name(db, r.huespedId)), `Hab. ${esc(room.numero)} ${badge(GC.rooms.statusToday(room))}`, `${fmtDate(r.entrada)} a ${fmtDate(r.salida)}`,

@@ -37,7 +37,8 @@ window.uiCheck = async function () {
   const modals = [['reservas', 'res.new'], ['habitaciones', 'room.new'], ['huespedes', 'guest.new'], ['estadias', 'stay.folio'], ['estadias', 'stay.checkout'], ['estadias', 'stay.service'], ['facturacion', 'inv.open']];
   for (const [view, act] of modals) {
     GC.ui.go(view); await wait(60);
-    const b = $(`#view [data-act="${act}"]`);
+    const b = $(`#view [data-act="${act}"]`) || $(`#fab[data-act="${act}"]:not([hidden])`);
+    if (!b && /.new$/.test(act) && innerWidth < 600 && !GC.auth.can(GC.ui.actions[act].perm)) continue;
     if (!b) { problems.push(`${view}: no se encontró ${act}`); continue; }
     if (b.getAttribute('aria-disabled') === 'true') continue;          // acción bloqueada para este rol
     b.click(); await wait(250);

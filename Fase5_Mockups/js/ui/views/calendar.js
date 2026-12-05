@@ -28,7 +28,7 @@ function blocks(db, r) {
 }
 
 function row(db, r, days) {
-  const end = addDays(days[days.length - 1], 1), today = GC.clock.today();
+  const span = days.length, end = addDays(days[days.length - 1], 1), today = GC.clock.today();
   const list = blocks(db, r).filter(b => b.from < end && b.to > days[0]);
   const cells = days.map((d, i) => {
     const taken = list.some(b => d >= b.from && d < b.to);
@@ -37,7 +37,7 @@ function row(db, r, days) {
     return `<button type="button" class="${cls}" ${pos} tabindex="-1" data-cell="${i}" data-act="cal.new" data-id="${r.id}|${d}" aria-label="Crear reserva: habitación ${esc(r.numero)}, ${fmtDate(d)}">${ui.ico('plus', 14)}</button>`;
   }).join('');
   const bars = list.map(b => {
-    const from = Math.max(0, days.indexOf(b.from < days[0] ? days[0] : b.from)), to = b.to >= end ? DAYS : days.indexOf(b.to);
+    const from = Math.max(0, days.indexOf(b.from < days[0] ? days[0] : b.from)), to = b.to >= end ? span : days.indexOf(b.to);
     const name = b.res ? GC.guests.name(db, b.res.huespedId) : 'Mantenimiento';
     const text = b.res ? `${name} · ${V.code(b.res)} · ${b.estado} · ${fmtDate(b.from)} a ${fmtDate(b.res.estado === 'Finalizada' ? b.to : b.res.salida)}` : `Mantenimiento del ${fmtDate(r.mantenimiento.desde)} al ${fmtDate(r.mantenimiento.hasta)}: ${r.mantenimiento.motivo}`;
     return `<button type="button" class="cal-bar st-${ui.statusClass(b.estado)}${b.from < days[0] ? ' cut-start' : ''}${b.to > end ? ' cut-end' : ''}" style="grid-column:${from + 2}/${to + 2}" data-act="${b.res ? 'res.detail' : 'cal.maint'}" data-id="${b.res ? b.res.id : r.id}" data-tip="${esc(text)}" aria-label="Habitación ${esc(r.numero)}. ${esc(text)}">${ui.ico(ui.statusIcon(b.estado), 13)}<span>${esc(name)}</span></button>`;
@@ -46,6 +46,7 @@ function row(db, r, days) {
 }
 
 function render() {
+  if (ui.isPhone()) return ui.m.calendar({ blocks, row, part });
   const db = GC.repo.db, from = start(), days = dateRange(from, addDays(from, DAYS)), today = GC.clock.today();
   const head = `<div class="cal-row head"><div class="cal-name"><small>Habitación</small></div>${days.map((d, i) => `<div class="cal-day${d === today ? ' today' : ''}" style="grid-column:${i + 2}"><span>${part(d, { weekday: 'short' })}</span><b>${d.slice(8)}</b></div>`).join('')}</div>`;
   const all = GC.rooms.active(db), floors = [...new Set(all.map(r => r.piso))].sort((a, b) => a - b);

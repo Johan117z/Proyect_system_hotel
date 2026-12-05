@@ -45,6 +45,7 @@ action('guest.delete', 'guests.deactivate', id => ui.confirmModal({ title: 'Elim
 function results() {
   const db = GC.repo.db, list = G.search(db, ui.state.guestQuery, ui.state.showInactiveGuests);
   const page = ui.paginate('guests', list);
+  if (ui.isPhone()) return ui.m.guestResults(db, list, page);
   const rows = page.items.map(g => {
     const del = { act: 'guest.delete', id: g.id, label: 'Eliminar', icon: 'trash', danger: true, reason: G.deleteBlockReason(db, g.id) };
     const acts = g.activo === false
@@ -62,6 +63,7 @@ function results() {
 }
 
 function render() {
+  if (ui.isPhone()) return ui.m.guests(results());
   return `<div class="view-head"><div class="searchbox">${ui.ico('search', 16)}<input id="guestSearch" type="search" aria-label="Buscar huésped por nombre o documento" placeholder="Nombre o documento" value="${esc(ui.state.guestQuery)}" autocomplete="off"></div>
     <div class="toolbar"><label class="inline-check"><input type="checkbox" data-state="showInactiveGuests"${ui.state.showInactiveGuests ? ' checked' : ''}> Ver desactivados</label>
     ${btn({ act: 'guest.new', label: 'Registrar huésped', icon: 'plus', variant: 'primary', size: 'md' })}</div></div><div id="guestResults">${results()}</div>`;

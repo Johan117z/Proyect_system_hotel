@@ -32,7 +32,7 @@ function invoiceModal(id) {
   const db = GC.repo.db, inv = db.invoices.find(i => i.id === id), st = B.status(db, inv);
   const extra = ui.btn({ act: 'inv.print', id, label: 'Imprimir', icon: 'printer', size: 'md' })
     + (inv.anulacion ? '' : ui.btn({ act: 'inv.pay', id, label: 'Registrar pago', icon: 'wallet', size: 'md', variant: 'primary', reason: st.saldo > 0 ? '' : 'La factura no tiene saldo' }) + ui.btn({ act: 'inv.void', id, label: 'Anular', icon: 'ban', size: 'md', variant: 'danger-ghost' }));
-  ui.openModal({ title: `Factura ${inv.numero}`, wide: true, saveLabel: null, cancelLabel: 'Cerrar', body: invoiceHTML(db, inv), footerExtra: extra });
+  ui.openModal({ title: `Factura ${inv.numero}`, wide: true, full: true, saveLabel: null, cancelLabel: 'Cerrar', body: invoiceHTML(db, inv), footerExtra: extra });
 }
 
 const find = id => GC.repo.db.invoices.find(i => i.id === id);
@@ -71,6 +71,7 @@ function render() {
   }
   const list = B.visibleInvoices(db).sort((a, b) => b.id - a.id).filter(i => f === 'Todas' || B.status(db, i).estado === f);
   const page = ui.paginate('invoices', list);
+  if (ui.isPhone()) return ui.m.billing({ db, cards, list, page, admin });
   const rows = page.items.map(i => {
     const st = B.status(db, i);
     return { cells: [`<strong>${esc(i.numero)}</strong><div class="small">${esc(i.tipo)} · ${fmtDate(i.fecha)}</div>`, `${esc(i.huespedNombre)}<div class="small">Hab. ${esc(i.habitacionNumero)}</div>`, money(i.total), money(st.pagado), money(st.saldo), badge(st.estado),

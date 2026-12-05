@@ -141,7 +141,7 @@ action('res.cancel', 'reservations.manage', id => { const r = GC.repo.db.reserva
 action('res.noshow', 'reservations.manage', id => { const r = GC.repo.db.reservations.find(x => x.id === id); ui.confirmModal({ title: 'Marcar No-show', message: `El huésped de <b>${V.code(r)}</b> no se presentó. La habitación quedará libre.`, confirmLabel: 'Marcar No-show', danger: true, onConfirm: () => ui.submit(() => V.noShow(id), 'Reserva marcada como No-show') }); });
 
 // Todas las filas ofrecen las mismas acciones; las que no aplican quedan bloqueadas con su motivo
-function rowFor(db, r) {
+function actionsFor(db, r) {
   const pending = r.estado === 'Pendiente', stay = GC.billing.stayOfReservation(db, r.id);
   const only = what => (pending ? '' : `Solo se puede ${what} una reserva pendiente`);
   const items = [{ act: 'res.detail', id: r.id, label: 'Ver detalle', icon: 'eye' },
@@ -151,16 +151,20 @@ function rowFor(db, r) {
     { act: 'res.cancel', id: r.id, label: 'Cancelar reserva', icon: 'x', danger: true, reason: only('cancelar') }];
   const primary = pending ? btn({ act: 'stay.checkin', id: r.id, label: 'Check-in', icon: 'arrowin', variant: 'success', reason: GC.stays.checkInBlockReason(db, r) })
     : stay ? btn({ act: 'stay.folio', id: stay.id, label: 'Ver cuenta', icon: 'wallet' }) : btn({ act: 'res.detail', id: r.id, label: 'Ver detalle', icon: 'eye' });
-  const room = db.rooms.find(x => x.id === r.habitacionId);
+  return { items, primary };
+}
+function rowFor(db, r) {
+  const { items, primary } = actionsFor(db, r), room = db.rooms.find(x => x.id === r.habitacionId);
   return { cells: [`<strong>${esc(GC.guests.name(db, r.huespedId))}</strong><div class="small">${V.code(r)} · ${plural(r.numHuespedes, 'huésped', 'huéspedes')}</div>`, esc(room.numero), `<span class="nowrap">${fmtDate(r.entrada)}</span><div class="small nowrap">a ${fmtDate(r.salida)}</div>`, V.nights(r), money(r.totalEstimado),
     `<div class="chips">${badge(r.estado)}${V.isExpired(r) ? badge('Vencida') : ''}</div>`, ui.rowActions(primary + menu(items, `Más acciones de ${V.code(r)}`))] };
 }
 
 const QUICK_LABELS = [['', 'Todas'], ['hoy', 'Hoy'], ['proximas', 'Próximas'], ['vencidas', 'Vencidas']];
-action('res.quick', null, key => { Object.assign(ui.state, { resQuick: key || '', resFilter: 'Todas' }); ui.state.pages.reservations = 1; ui.refresh(); const b = ui.$(`#view [data-quickf="${ui.state.resQuick}"]`); if (b) b.focus(); });
+action('res.quick', null, key => { Object.assign(ui.state, { resQuick: key || '', resFilter: 'Todas' }); ui.state.pages.reservations = 1; ui.refresh(); const b = ui.$(`#view [data-quickf="${ui.state.resQuick}"]`); if (b) b.focus({ preventScroll: true }); });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.state === 'resFilter') ui.state.resQuick = ''; }, true);
 
 function render() {
+  if (ui.isPhone()) return ui.m.reservations(actionsFor);
   const db = GC.repo.db, f = ui.state.resFilter, q = ui.state.resQuick;
   const list = V.quickFilter(db.reservations, q).filter(r => f === 'Todas' || r.estado === f).sort((a, b) => b.entrada.localeCompare(a.entrada) || b.id - a.id);
   if (q === 'proximas' || q === 'hoy') list.reverse();

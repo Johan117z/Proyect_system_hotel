@@ -12,7 +12,7 @@ function find(q) {
     .map(r => ({ group: 'Reservas', icon: 'calendar', title: `${GC.reservations.code(r)} · ${GC.guests.name(db, r.huespedId)}`, sub: `${r.estado} · ${fmtDate(r.entrada)} a ${fmtDate(r.salida)}`, run: () => { ui.go('reservas'); ui.reservationDetail(r.id); } }));
   const rooms = GC.rooms.search(db, q.replace(/^hab(itaci[oó]n)?\.?\s*/i, '')).slice(0, 5).map(r => {
     const stay = db.stays.find(s => s.habitacionId === r.id && s.estado === 'Activa');
-    return { group: 'Habitaciones', icon: 'bed', title: `Habitación ${r.numero}`, sub: `${r.tipo} · ${GC.rooms.statusToday(r)}${stay ? ` · ${GC.guests.name(db, stay.huespedId)}` : ''}`, run: () => { if (stay) { ui.go('estadias'); ui.folioModal(stay.id); } else ui.go('calendario'); } };
+    return { group: 'Habitaciones', icon: 'bed', title: `Habitación ${r.numero}`, sub: `${r.tipo} · ${GC.rooms.statusToday(r)}${stay ? ` · ${GC.guests.name(db, stay.huespedId)}` : ''}`, run: () => { if (stay) { ui.go('estadias'); ui.folioModal(stay.id); } else if (ui.isPhone()) { ui.go('habitaciones'); ui.roomSheet(r.id); } else ui.go('calendario'); } };
   });
   return [...guests, ...res, ...rooms];
 }
