@@ -1,5 +1,7 @@
 package com.mycompany.system_hotel;
 
+import java.util.Locale;
+
 /**
  * Tipos de habitación (RF-01). Coincide con rooms.type en la BD.
  */
@@ -14,7 +16,7 @@ public enum RoomType {
             throw new IllegalArgumentException("El tipo de habitación es obligatorio.");
         }
         try {
-            return RoomType.valueOf(text.trim().toUpperCase());
+            return RoomType.valueOf(text.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Tipo de habitación inválido. Use SINGLE, DOUBLE o SUITE.");
         }

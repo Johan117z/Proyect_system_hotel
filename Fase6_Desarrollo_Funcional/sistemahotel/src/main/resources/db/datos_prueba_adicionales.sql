@@ -6,7 +6,7 @@
 --
 -- Las estadías en curso y las reservas próximas usan CURDATE(): la demo funciona el día que se cargue.
 -- Los códigos siguen la secuencia RES-AAAA-001..010; la API genera el siguiente (011).
--- Orden: reservas -> servicios -> facturas -> pagos, para respetar los triggers RN-09 y RN-12.
+-- Orden: reservas -> servicios -> facturas -> pagos -> check-out, para respetar los triggers RF-14, RN-09 y RN-12.
 -- =====================================================================
 USE system_hotel_db;
 
@@ -39,9 +39,9 @@ INSERT INTO rooms (room_number, type, capacity, price_per_night, extra_service_f
 -- ---------------------------------------------------------------------
 INSERT INTO reservations (reservation_code, guest_id, room_id, check_in_date, check_out_date, status) VALUES
 -- 3: estadía terminada, con servicios, pagada por transferencia
-('RES-2026-003',  4,  2, '2026-10-10', '2026-10-13', 'COMPLETED'),
+('RES-2026-003',  4,  2, '2026-10-10', '2026-10-13', 'ACTIVE'),   -- pasa a COMPLETED al final (ver sección 7)
 -- 4: estadía terminada, sin servicios, pagada en efectivo
-('RES-2026-004',  5,  5, '2026-11-02', '2026-11-04', 'COMPLETED'),
+('RES-2026-004',  5,  5, '2026-11-02', '2026-11-04', 'ACTIVE'),   -- pasa a COMPLETED al final (ver sección 7)
 -- 5: reserva cancelada (sus fechas quedan libres, RN-06)
 ('RES-2026-005',  6,  6, '2026-12-20', '2026-12-24', 'CANCELLED'),
 -- 6: estadía en curso, con servicios y SIN factura -> emitir factura, pagar y hacer check-out
@@ -86,6 +86,11 @@ INSERT INTO invoices (reservation_id, stay_days, night_rate, extra_service_fee, 
 INSERT INTO payments (invoice_id, amount, method, paid_at) VALUES
 ((SELECT id FROM invoices WHERE reservation_id = 3), 715000.00, 'TRANSFER', '2026-10-13 10:35:00'),
 ((SELECT id FROM invoices WHERE reservation_id = 4), 240000.00, 'CASH',     '2026-11-04 11:05:00');
+
+-- ---------------------------------------------------------------------
+-- 7. Check-out de las estadías terminadas (solo posible con la factura pagada: RN-09)
+-- ---------------------------------------------------------------------
+UPDATE reservations SET status = 'COMPLETED' WHERE id IN (3, 4);
 
 -- ---------------------------------------------------------------------
 -- Verificación rápida

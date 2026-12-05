@@ -8,8 +8,11 @@ import java.math.BigDecimal;
  */
 public abstract class Room implements IRoom {
 
+    /** Valor máximo de una tarifa, cargo extra o servicio: el de las columnas DECIMAL(10,2) de la BD. */
+    public static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999.99");
+
     private final int number;
-    private final int capacity;
+    private int capacity;
     private BigDecimal pricePerNight;
     private RoomStatus status;
 
@@ -17,18 +20,33 @@ public abstract class Room implements IRoom {
         if (number <= 0 || number > 65535) {
             throw new IllegalArgumentException("El número de habitación debe estar entre 1 y 65535.");
         }
+        this.number = number;
+        this.capacity = validateCapacity(capacity);
+        this.pricePerNight = validatePrice(pricePerNight);
+        this.status = RoomStatus.AVAILABLE;
+    }
+
+    private static int validateCapacity(int capacity) {
         if (capacity <= 0 || capacity > 255) {
             throw new IllegalArgumentException("La capacidad debe estar entre 1 y 255 huéspedes.");
         }
-        this.number = number;
-        this.capacity = capacity;
-        this.pricePerNight = validatePrice(pricePerNight);
-        this.status = RoomStatus.AVAILABLE;
+        return capacity;
+    }
+
+    /** Las columnas DECIMAL(10,2) de la BD guardan máximo dos decimales. */
+    static boolean hasExtraDecimals(BigDecimal value) {
+        return value.stripTrailingZeros().scale() > 2;
     }
 
     private static BigDecimal validatePrice(BigDecimal price) {
         if (price == null || price.signum() <= 0) {
             throw new IllegalArgumentException("La tarifa por noche debe ser mayor que cero.");
+        }
+        if (price.compareTo(MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("La tarifa por noche no puede superar " + ConsoleUtils.formatCop(MAX_AMOUNT) + ".");
+        }
+        if (hasExtraDecimals(price)) {
+            throw new IllegalArgumentException("La tarifa por noche admite máximo dos decimales.");
         }
         return price;
     }
@@ -41,6 +59,11 @@ public abstract class Room implements IRoom {
     @Override
     public int getCapacity() {
         return capacity;
+    }
+
+    @Override
+    public void setCapacity(int newCapacity) {
+        this.capacity = validateCapacity(newCapacity);
     }
 
     @Override

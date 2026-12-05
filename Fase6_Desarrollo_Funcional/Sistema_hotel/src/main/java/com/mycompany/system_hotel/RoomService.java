@@ -40,23 +40,35 @@ public class RoomService {
         return store.getActiveRooms().stream().filter(r -> r.getStatus() == status).toList();
     }
 
-    /** HU-02: cambio de tarifa. No afecta facturas emitidas (RN-12) porque Invoice copia la tarifa. */
+    /** HU-02: cambio de tarifa. No afecta estadías en curso (la tarifa se fija en
+     * el check-in) ni facturas emitidas (RN-12). */
     public void updateRate(int number, BigDecimal newPrice) {
         store.findRoom(number).setPricePerNight(newPrice);
     }
 
     /**
-     * HU-02: cambio de tipo y capacidad. Como el tipo define la subclase, se reemplaza el objeto.
-     * Solo se permite si la habitación no tiene reservas pendientes o activas (RN-14).
+     * HU-02: cambio de tipo, capacidad y precio. Si el tipo no cambia, se actualiza la misma habitación.
+     * Cambiar el tipo reemplaza el objeto (el tipo define la subclase) y solo se permite si la habitación
+     * no tiene reservas pendientes o activas (RN-14).
      */
     public IRoom changeType(int number, RoomType newType, int capacity,
                             BigDecimal pricePerNight, BigDecimal extraServiceFee) {
         IRoom current = store.findRoom(number);
-        if (hasBlockingReservations(current)) {
+        boolean sameType = current.getType() == newType;
+        if (!sameType && hasBlockingReservations(current)) {
             throw new BusinessRuleException("RN-14",
                     "No se puede cambiar el tipo: la habitación " + number + " tiene reservas pendientes o activas.");
         }
+        // Crear la nueva valida todos los datos antes de modificar nada
         Room replacement = RoomFactory.create(newType, number, capacity, pricePerNight, extraServiceFee);
+        if (sameType) {
+            current.setCapacity(replacement.getCapacity());
+            current.setPricePerNight(replacement.getPricePerNight());
+            if (current instanceof SuiteRoom suite) {
+                suite.setExtraServiceFee(replacement.getExtraServiceFee());
+            }
+            return current;
+        }
         replacement.changeStatus(current.getStatus());
         store.replaceRoom(current, replacement);
         return replacement;

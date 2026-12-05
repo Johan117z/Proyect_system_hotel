@@ -414,6 +414,11 @@ const RES_LABEL = { Activa: 'Pendiente', 'En curso': 'Activa', Finalizada: 'Comp
 const RES_CLASS = { Activa: 'info', 'En curso': 'ok', Finalizada: 'muted', Cancelada: 'bad' };
 const INV_CLASS = { Pendiente: 'warn', Pagada: 'ok', 'Sin emitir': 'muted' };
 const ROLE_LABEL = { admin: 'Administrador', recepcion: 'Recepcionista' };
+// Mismos límites que Java y las columnas DECIMAL de la BD
+const MAX_AMOUNT = 99999999.99, MAX_INVOICE_TOTAL = 9999999999.99;
+const MAX_YEARS_AHEAD = 2, MAX_STAY_NIGHTS = 365;                          // RN-13
+const maxEntryDate = () => { const [y, m, d] = todayISO().split('-').map(Number); return toISO(new Date(y + MAX_YEARS_AHEAD, m - 1, d)); };
+const overMax = v => Number(v) > MAX_AMOUNT ? `No puede superar ${fmtCOP(MAX_AMOUNT)}` : '';
 const DENIED_MSG = 'Acceso denegado: se requieren permisos de Administrador';
 
 // Credenciales mock (solo demostración académica; en producción la autenticación debe validarse en un servidor).
@@ -430,7 +435,7 @@ const PERMS = {
 };
 const CAPABILITIES = [
   ['Crear habitaciones', 'rooms.create'], ['Eliminar habitaciones', 'rooms.delete'],
-  ['Modificar tarifa por noche', 'rooms.tarifa'], ['Cambiar estado manual de habitación', 'rooms.estado'],
+  ['Modificar tarifa y cargo extra', 'rooms.tarifa'], ['Cambiar estado manual de habitación', 'rooms.estado'],
   ['Registrar y editar huéspedes', 'guests.create'], ['Eliminar huéspedes', 'guests.delete'],
   ['Crear y cancelar reservas', 'reservations.create'], ['Editar reservas', 'reservations.edit'],
   ['Check-in y check-out', 'stays.checkin'], ['Emitir facturas y registrar pagos', 'invoices.issue'],
@@ -488,9 +493,14 @@ const room = id => state.rooms.find(r => r.id === id);
 const guest = id => state.guests.find(g => g.id === id);
 const res = id => state.reservations.find(r => r.id === id);
 const stay = id => state.stays.find(s => s.id === id);
+// HU-03 / HU-07: baja lógica (is_active en la BD). Los registros retirados conservan su historial
+// y su número o documento sigue reservado (RN-01 / RN-03).
+const activeRooms = () => state.rooms.filter(r => r.activo !== false);
+const activeGuests = () => state.guests.filter(g => g.activo !== false);
+const isRetired = x => !x || x.activo === false;
 const invoiceOfStay = sid => state.invoices.find(i => i.estadiaId === sid);
-const guestName = id => { const g = guest(id); return g ? `${g.nombre} ${g.apellido}` : 'Huésped eliminado'; };
-const roomNum = id => { const r = room(id); return r ? r.numero : '(eliminada)'; };
+const guestName = id => { const g = guest(id); return g ? `${g.nombre} ${g.apellido}${isRetired(g) ? ' (eliminado)' : ''}` : 'Huésped eliminado'; };
+const roomNum = id => { const r = room(id); return r ? r.numero + (isRetired(r) ? ' (eliminada)' : '') : '(eliminada)'; };
 const badge = (text, cls) => `<span class="badge ${cls}">${esc(text)}</span>`;
 function commit() { saveState(); render(); }
 
@@ -582,22 +592,28 @@ function calc(s) {
 /* ----- Habitaciones ----- */
 function roomForm(id) {
   const r = id ? room(id) : null;
+  if (id && isRetired(r)) return;
   const hasStay = !!r && state.stays.some(s => s.habitacionId === id && s.estado === 'Activa');
   const canTarifa = can('rooms.tarifa');
-  const estadoEnabled = !!r && can('rooms.estado') && !hasStay;
+  const occupied = !!r && (hasStay || r.estado === 'Ocupada');
+  const estadoEnabled = !!r && can('rooms.estado') && !occupied;
+  // RN-15: "Ocupada" solo lo asigna el check-in; a mano solo Disponible <-> Mantenimiento/Limpieza
+  const estadoOptions = occupied ? ESTADOS : ESTADOS.filter(e => e !== 'Ocupada');
   const body = `
     <div class="form-grid">
-      <label>Número de habitación *<input name="numero" inputmode="numeric" maxlength="5" required value="${esc(r ? r.numero : '')}"></label>
+      <label>Número de habitación *<input name="numero" inputmode="numeric" maxlength="5" required value="${esc(r ? r.numero : '')}" ${r ? 'readonly' : ''}></label>
       <label>Tipo *<select name="tipo">${optionsHTML(TIPOS.map(t => [t, t]), r ? r.tipo : 'Sencilla')}</select></label>
       <label>Capacidad (huéspedes) *<input name="capacidad" type="number" min="1" max="255" step="1" required value="${r ? r.capacidad : ''}"></label>
-      <label>Cargo extra por estadía (solo Suite)<input name="cargoExtra" type="number" min="0" step="0.01" value="${r ? r.cargoExtra || 0 : 0}"></label>
+      <label>Cargo extra por estadía (solo Suite)<input name="cargoExtra" type="number" min="0" step="0.01" value="${r ? r.cargoExtra || 0 : 0}" ${!r || canTarifa ? '' : 'readonly'}>
+        ${!r || canTarifa ? '' : `<small class="hint">${ico('lock', 12)} Solo el Administrador puede modificar el cargo extra.</small>`}
+      </label>
       <label>Tarifa por noche (COP) *
         <input name="tarifa" type="number" min="1" step="0.01" required value="${r ? r.tarifa : ''}" ${canTarifa ? '' : 'readonly'}>
         ${canTarifa ? '' : `<small class="hint">${ico('lock', 12)} Solo el Administrador puede modificar la tarifa.</small>`}
       </label>
       <label>Estado ${r ? '' : '(inicial)'}
-        <select name="estado" ${estadoEnabled ? '' : 'disabled'}>${optionsHTML(ESTADOS.map(e => [e, ROOM_LABEL[e]]), r ? r.estado : 'Disponible')}</select>
-        ${r && !estadoEnabled ? `<small class="hint">${hasStay ? 'Tiene una estadía activa.' : ico('lock', 12) + ' Solo el Administrador puede cambiar el estado manualmente.'}</small>` : ''}
+        <select name="estado" ${estadoEnabled ? '' : 'disabled'}>${optionsHTML(estadoOptions.map(e => [e, ROOM_LABEL[e]]), r ? r.estado : 'Disponible')}</select>
+        ${r && !estadoEnabled ? `<small class="hint">${occupied ? 'Está ocupada; se libera con el check-out.' : ico('lock', 12) + ' Solo el Administrador puede cambiar el estado manualmente.'}</small>` : ''}
       </label>
     </div>`;
   openModal({
@@ -607,16 +623,19 @@ function roomForm(id) {
         return !n ? 'Campo obligatorio' : !/^\d{1,5}$/.test(n) || +n < 1 || +n > 65535 ? 'Debe estar entre 1 y 65535'
           : state.rooms.some(x => x.id !== id && +x.numero === +n) ? 'Ya se encuentra registrado' : ''; },
       capacidad: f => { const c = Number(f.capacidad.value); return Number.isInteger(c) && c >= 1 && c <= 255 ? '' : 'Debe estar entre 1 y 255 huéspedes'; },
-      tarifa: f => Number(f.tarifa.value) > 0 ? '' : 'Debe ser un valor mayor a cero',
-      cargoExtra: f => f.tipo.value === 'Suite' && Number(f.cargoExtra.value || 0) < 0 ? 'No puede ser negativo' : ''
+      tarifa: f => round2(f.tarifa.value) > 0 ? overMax(f.tarifa.value) : 'Debe ser un valor mayor a cero',
+      cargoExtra: f => f.tipo.value !== 'Suite' ? '' : Number(f.cargoExtra.value || 0) < 0 ? 'No puede ser negativo' : overMax(f.cargoExtra.value)
     },
     onSave: f => {
-      const numero = f.numero.value.trim(), tipo = f.tipo.value, tarifa = Number(f.tarifa.value);
+      const numero = r ? r.numero : f.numero.value.trim(), tipo = f.tipo.value, tarifa = round2(f.tarifa.value);
       const capacidad = Number(f.capacidad.value), cargoExtra = tipo === 'Suite' ? round2(f.cargoExtra.value || 0) : 0;
       if (r) {
         if (tarifa !== r.tarifa && !guard('rooms.tarifa')) return false;
         const estado = f.estado.value;
         if (estado !== r.estado && !guard('rooms.estado')) return false;
+        if (estado !== r.estado && (occupied || estado === 'Ocupada')) return fail('El estado Ocupada solo se asigna con el check-in y se libera con el check-out');
+        // El cargo extra es parte del precio: mismo permiso que la tarifa (incluye perderlo al cambiar de tipo)
+        if (cargoExtra !== (r.cargoExtra || 0) && !guard('rooms.tarifa')) return false;
         // RN-14: el tipo solo cambia si la habitación no tiene reservas pendientes o activas
         const vivas = state.reservations.some(x => x.habitacionId === id && (x.estado === 'Activa' || x.estado === 'En curso'));
         if (tipo !== r.tipo && vivas) return fail('No se puede cambiar el tipo: la habitación tiene reservas pendientes o activas');
@@ -631,15 +650,15 @@ function roomForm(id) {
   });
 }
 function roomDelete(id) {
-  const r = room(id); if (!r) return;
+  const r = room(id); if (isRetired(r)) return;
   if (r.estado === 'Ocupada') return toast(`No se puede eliminar la habitación ${r.numero}: está Ocupada`, 'error');
   const vivas = state.reservations.filter(x => x.habitacionId === id && (x.estado === 'Activa' || x.estado === 'En curso'));
   if (vivas.length) return toast(`No se puede eliminar la habitación ${r.numero}: tiene ${vivas.length} reserva(s) activa(s) o futura(s) asociada(s)`, 'error');
-  confirmModal({ title: 'Eliminar habitación', message: `¿Eliminar definitivamente la habitación <b>${esc(r.numero)}</b>?`, confirmLabel: 'Eliminar', danger: true,
-    onConfirm: () => { state.rooms = state.rooms.filter(x => x.id !== id); commit(); toast(`Habitación ${r.numero} eliminada`, 'success'); } });
+  confirmModal({ title: 'Eliminar habitación', message: `¿Eliminar la habitación <b>${esc(r.numero)}</b> del inventario? Su historial se conserva y el número no se podrá volver a registrar.`, confirmLabel: 'Eliminar', danger: true,
+    onConfirm: () => { r.activo = false; commit(); toast(`Habitación ${r.numero} eliminada`, 'success'); } });
 }
 function roomClean(id) {
-  const r = room(id); if (!r) return;
+  const r = room(id); if (isRetired(r)) return;
   if (r.estado !== 'Mantenimiento') return toast('Solo se pueden habilitar habitaciones en Mantenimiento/Limpieza', 'warn');
   r.estado = 'Disponible'; commit(); toast(`Habitación ${r.numero} lista: ahora está Disponible`, 'success');
 }
@@ -647,6 +666,7 @@ function roomClean(id) {
 /* ----- Huéspedes ----- */
 function guestForm(id) {
   const g = id ? guest(id) : null;
+  if (id && isRetired(g)) return;
   const body = `
     <div class="form-grid">
       <label>Nombres *<input name="nombre" maxlength="60" value="${esc(g ? g.nombre : '')}"></label>
@@ -678,25 +698,25 @@ function guestForm(id) {
   });
 }
 function guestDelete(id) {
-  const g = guest(id); if (!g) return;
+  const g = guest(id); if (isRetired(g)) return;
   const razones = [];
   if (state.stays.some(s => s.huespedId === id && s.estado === 'Activa')) razones.push('tiene un hospedaje activo');
   if (state.reservations.some(r => r.huespedId === id && (r.estado === 'Activa' || r.estado === 'En curso'))) razones.push('tiene una reserva vigente');
   if (state.invoices.some(i => i.huespedId === id && i.estado === 'Pendiente')) razones.push('tiene facturas sin saldar');
   if (razones.length) return toast(`No se puede eliminar a ${g.nombre} ${g.apellido}: ${razones.join(', ')}`, 'error');
   confirmModal({ title: 'Eliminar huésped', message: `¿Eliminar a <b>${esc(g.nombre + ' ' + g.apellido)}</b> del sistema?`, confirmLabel: 'Eliminar', danger: true,
-    onConfirm: () => { state.guests = state.guests.filter(x => x.id !== id); commit(); toast('Huésped eliminado', 'success'); } });
+    onConfirm: () => { g.activo = false; commit(); toast('Huésped eliminado', 'success'); } });
 }
 
 /* ----- Reservas ----- */
 function reservationForm(opts = {}) {
   const r = opts.id ? res(opts.id) : null;
-  if (!state.guests.length) return toast('Registre al menos un huésped antes de crear una reserva', 'warn');
-  if (!state.rooms.length) return toast('Registre al menos una habitación antes de crear una reserva', 'warn');
+  if (!activeGuests().length) return toast('Registre al menos un huésped antes de crear una reserva', 'warn');
+  if (!activeRooms().length) return toast('Registre al menos una habitación antes de crear una reserva', 'warn');
   const gSel = r ? r.huespedId : opts.huespedId, hSel = r ? r.habitacionId : opts.habitacionId;
-  const gItems = state.guests.map(g => [g.id, `${g.nombre} ${g.apellido} — ${g.documento}`]);
+  const gItems = activeGuests().map(g => [g.id, `${g.nombre} ${g.apellido} — ${g.documento}`]);
   // RN-13: las habitaciones en mantenimiento no se pueden reservar, así que no se ofrecen
-  const hItems = state.rooms.filter(h => h.estado !== 'Mantenimiento' || h.id === hSel).map(h => [h.id, `Hab. ${h.numero} · ${h.tipo} · ${fmtCOP(h.tarifa)}/noche`]);
+  const hItems = activeRooms().filter(h => h.estado !== 'Mantenimiento' || h.id === hSel).map(h => [h.id, `Hab. ${h.numero} · ${h.tipo} · ${fmtCOP(h.tarifa)}/noche`]);
   const body = `
     <div class="form-grid">
       <label class="span2">Huésped *${pickInput('huesped', gItems, gSel)}</label>
@@ -721,9 +741,9 @@ function reservationForm(opts = {}) {
       habitacion: f => { const id = pickId(f.habitacion, hItems);
         return !id ? (f.habitacion.value.trim() ? 'Elija una habitación de la lista' : 'Campo obligatorio')
           : room(id).estado === 'Mantenimiento' ? `La habitación ${roomNum(id)} está en mantenimiento` : ''; },   // RN-13
-      entrada: f => { const e = parseDate(f.entrada.value); return !e ? 'Elija una fecha válida' : e < todayISO() ? 'No puede ser anterior a hoy' : ''; },
+      entrada: f => { const e = parseDate(f.entrada.value); return !e ? 'Elija una fecha válida' : e < todayISO() ? 'No puede ser anterior a hoy' : e > maxEntryDate() ? `No puede superar ${MAX_YEARS_AHEAD} años desde hoy` : ''; },
       salida: f => { const e = parseDate(f.entrada.value), s = parseDate(f.salida.value);
-        return !s ? 'Elija una fecha válida' : e && s <= e ? 'Debe ser posterior a la fecha de entrada' : ''; }
+        return !s ? 'Elija una fecha válida' : e && s <= e ? 'Debe ser posterior a la fecha de entrada' : e && diffDays(e, s) > MAX_STAY_NIGHTS ? `Máximo ${MAX_STAY_NIGHTS} noches` : ''; }
     },
     onSave: f => {
       const gid = pickId(f.huesped, gItems), rid = pickId(f.habitacion, hItems);
@@ -758,6 +778,7 @@ function checkIn(resId) {
   const h = room(r.habitacionId);
   if (!h) return toast('La habitación de la reserva ya no existe', 'error');
   if (h.estado !== 'Disponible') return toast(`La habitación ${h.numero} no está disponible para check-in (estado: ${ROOM_LABEL[h.estado]})`, 'error');
+  if (diffDays(r.entrada, r.salida) * h.tarifa + (h.cargoExtra || 0) + MAX_AMOUNT > MAX_INVOICE_TOTAL) return toast('El valor del alojamiento supera el máximo que se puede facturar', 'error');
   state.stays.push({ id: nextId('stay'), reservaId: r.id, habitacionId: h.id, huespedId: r.huespedId, checkIn: t, checkOut: null, tarifa: h.tarifa, cargoExtra: h.cargoExtra || 0, servicios: [], estado: 'Activa' });
   r.estado = 'En curso'; h.estado = 'Ocupada';
   commit(); toast(`Check-in realizado: ${guestName(r.huespedId)} en la habitación ${h.numero}`, 'success');
@@ -768,11 +789,12 @@ function serviceForm(stayId) {
   if (invoiceOfStay(stayId)) return toast('La estadía ya fue facturada; no se pueden agregar más servicios', 'warn');
   openModal({
     title: `Agregar servicio · Hab. ${roomNum(s.habitacionId)}`,
-    body: `<div class="form-grid"><label class="span2">Descripción *<input name="descripcion" maxlength="60" placeholder="Ej. Desayuno, Lavandería, Minibar"></label>
+    body: `<div class="form-grid"><label class="span2">Descripción *<input name="descripcion" maxlength="80" placeholder="Ej. Desayuno, Lavandería, Minibar"></label>
            <label class="span2">Valor (COP) *<input name="monto" type="number" min="0.01" step="0.01"></label></div>`,
     checks: {
       descripcion: f => f.descripcion.value.trim() ? '' : 'Campo obligatorio',
-      monto: f => round2(f.monto.value) > 0 ? '' : 'Debe ser mayor a cero'
+      monto: f => round2(f.monto.value) <= 0 ? 'Debe ser mayor a cero'
+        : round2(s.servicios.reduce((a, x) => a + x.monto, 0) + round2(f.monto.value)) > MAX_AMOUNT ? `Los servicios de una estadía no pueden superar ${fmtCOP(MAX_AMOUNT)}` : ''
     },
     onSave: f => {
       const descripcion = f.descripcion.value.trim(), monto = round2(f.monto.value);
@@ -898,7 +920,7 @@ const stat = (icon, tone, label, value, sub, money) =>
   `<article class="stat"><span class="stat-ic ${tone}">${ico(icon, 21)}</span><div><p class="lbl">${label}</p><p class="val${money ? ' money' : ''}">${value}</p>${sub ? `<p class="sub">${sub}</p>` : ''}</div></article>`;
 
 function viewDashboard() {
-  const total = state.rooms.length, c = e => state.rooms.filter(r => r.estado === e).length;
+  const total = activeRooms().length, c = e => activeRooms().filter(r => r.estado === e).length;
   const occ = total ? Math.round(c('Ocupada') / total * 100) : 0;
   const cobrado = round2(state.invoices.filter(i => i.estado === 'Pagada').reduce((a, i) => a + i.total, 0));
   const porCobrar = round2(state.invoices.filter(i => i.estado === 'Pendiente').reduce((a, i) => a + i.total, 0));
@@ -908,11 +930,11 @@ function viewDashboard() {
     stat('door', 'bad', 'Ocupadas', c('Ocupada'), `${occ}% de ocupación`),
     stat('sparkle', 'warn', 'Mantenimiento/Limpieza', c('Mantenimiento'), 'fuera de servicio'),
     stat('calendar', 'info', 'Reservas pendientes', state.reservations.filter(r => r.estado === 'Activa').length, 'esperando check-in'),
-    stat('users', '', 'Huéspedes', state.guests.length, 'registrados'),
+    stat('users', '', 'Huéspedes', activeGuests().length, 'registrados'),
     stat('wallet', 'ok', 'Ingresos cobrados', fmtCOP(cobrado), 'facturas pagadas', true),
     stat('clock', 'warn', 'Por cobrar', fmtCOP(porCobrar), 'facturas pendientes', true)
   ].join('');
-  const tiles = state.rooms.slice().sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })).map(r => {
+  const tiles = activeRooms().sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })).map(r => {
     const s = state.stays.find(x => x.habitacionId === r.id && x.estado === 'Activa');
     const next = state.reservations.filter(x => x.habitacionId === r.id && x.estado === 'Activa').sort((a, b) => a.entrada.localeCompare(b.entrada))[0];
     let det = '<p class="muted">Sin reservas próximas</p>';
@@ -936,7 +958,7 @@ function viewDashboard() {
 }
 
 function viewRooms() {
-  const rows = state.rooms.slice().sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })).map(r => `<tr>
+  const rows = activeRooms().sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })).map(r => `<tr>
     <td><strong>${esc(r.numero)}</strong></td><td>${esc(r.tipo)}</td><td class="num">${r.capacidad}</td><td class="num">${fmtCOP(r.tarifa)}</td>
     <td class="num">${r.cargoExtra ? fmtCOP(r.cargoExtra) : '—'}</td>
     <td>${badge(ROOM_LABEL[r.estado], ROOM_CLASS[r.estado])}</td>
@@ -948,7 +970,7 @@ function viewRooms() {
 
 function guestRows() {
   const q = norm(ui.guestQuery);
-  const list = state.guests.filter(g => !q || norm(`${g.nombre} ${g.apellido} ${g.documento}`).includes(q));
+  const list = activeGuests().filter(g => !q || norm(`${g.nombre} ${g.apellido} ${g.documento}`).includes(q));
   return list.map(g => `<tr><td><strong>${esc(g.nombre + ' ' + g.apellido)}</strong></td><td>${esc(g.documento)}</td><td>${esc(g.telefono || '—')}</td><td>${esc(g.email || '—')}</td>
     <td><div class="row-actions">${btn('guest.edit', 'Editar', g.id, 'btn-ghost', 'edit')}${btn('guest.delete', 'Eliminar', g.id, 'btn-danger-ghost', 'trash')}</div></td></tr>`).join('')
     || `<tr><td colspan="5" class="empty">${q ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados'}</td></tr>`;
@@ -983,7 +1005,7 @@ function viewAvailability() {
   let results = '<p class="muted" style="padding:22px">Ingrese un rango de fechas válido y presione Consultar.</p>';
   if (a.range) {
     const n = diffDays(a.range.e, a.range.s);
-    const rows = state.rooms.slice().sort((x, y) => x.numero.localeCompare(y.numero, 'es', { numeric: true })).map(r => {
+    const rows = activeRooms().sort((x, y) => x.numero.localeCompare(y.numero, 'es', { numeric: true })).map(r => {
       // RN-07: sin cruce de fechas; RN-13: una habitación en mantenimiento no se puede reservar
       const cf = conflicts(r.id, a.range.e, a.range.s), maint = r.estado === 'Mantenimiento', free = cf.length === 0 && !maint;
       const motivo = maint ? '<div class="small">En mantenimiento/limpieza</div>'
@@ -1093,8 +1115,8 @@ function labelCells() {
 function updateGuestCount() {
   const el = $('#guestCount'); if (!el) return;
   const q = norm(ui.guestQuery);
-  const n = state.guests.filter(g => !q || norm(`${g.nombre} ${g.apellido} ${g.documento}`).includes(q)).length;
-  el.textContent = `· ${n} de ${state.guests.length}`;
+  const n = activeGuests().filter(g => !q || norm(`${g.nombre} ${g.apellido} ${g.documento}`).includes(q)).length;
+  el.textContent = `· ${n} de ${activeGuests().length}`;
 }
 function go(v) { ui.view = v; render(); document.getElementById('app').classList.remove('nav-open'); window.scrollTo(0, 0); }
 function updateClock() { const d = new Date(); $('#clock').textContent = `${fmtDate(toISO(d))} · ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
@@ -1148,7 +1170,12 @@ document.addEventListener('submit', e => {
 
 // Tiempo real: reloj, refresco del rack y sincronización entre pestañas
 setInterval(() => { if (!session) return; updateClock(); if (ui.view === 'dashboard' && !$('.modal')) render(); }, 30000);
-window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && session) { state = loadState(); if (!$('.modal')) render(); } });
+window.addEventListener('storage', e => {
+  if (e.key !== STORAGE_KEY || !session) return;
+  // Un formulario abierto apunta a los datos anteriores: se cierra para no perder cambios en silencio
+  if ($('.modal')) { closeModal(); toast('Los datos cambiaron en otra pestaña; vuelva a abrir el formulario', 'warn'); }
+  state = loadState(); render();
+});
 
 /* ---------- Arranque ---------- */
 saveState();

@@ -1,5 +1,6 @@
 package com.mycompany.system_hotel;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -53,7 +54,7 @@ public abstract class Person {
         if (email == null || email.trim().length() > 80 || !EMAIL.matcher(email.trim()).matches()) {
             throw new IllegalArgumentException("El correo electrónico no tiene un formato válido.");
         }
-        this.email = email.trim().toLowerCase();
+        this.email = email.trim().toLowerCase(Locale.ROOT);
     }
 
     protected final void setPhone(String phone) {

@@ -1,6 +1,7 @@
 package com.mycompany.system_hotel;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +10,11 @@ import java.util.Optional;
  * check-in y check-out.
  */
 public class ReservationService {
+
+    /** RN-13: anticipación máxima de la fecha de entrada. */
+    public static final int MAX_YEARS_AHEAD = 2;
+    /** RN-13: duración máxima de una reserva. */
+    public static final int MAX_STAY_NIGHTS = 365;
 
     private final HotelStore store;
 
@@ -24,6 +30,13 @@ public class ReservationService {
         validateRange(checkInDate, checkOutDate);
         if (checkInDate.isBefore(LocalDate.now())) {
             throw new BusinessRuleException("RN-13", "La fecha de entrada no puede ser anterior a hoy.");
+        }
+        if (checkInDate.isAfter(LocalDate.now().plusYears(MAX_YEARS_AHEAD))) {
+            throw new BusinessRuleException("RN-13",
+                    "La fecha de entrada no puede superar " + MAX_YEARS_AHEAD + " años desde hoy.");
+        }
+        if (ChronoUnit.DAYS.between(checkInDate, checkOutDate) > MAX_STAY_NIGHTS) {
+            throw new BusinessRuleException("RN-13", "Una reserva admite máximo " + MAX_STAY_NIGHTS + " noches.");
         }
         if (!room.isBookable()) {
             throw new BusinessRuleException("RN-13", "La habitación " + roomNumber + " está en mantenimiento.");

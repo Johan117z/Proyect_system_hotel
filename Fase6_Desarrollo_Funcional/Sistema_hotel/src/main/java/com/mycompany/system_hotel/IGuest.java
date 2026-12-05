@@ -8,4 +8,8 @@ public interface IGuest {
     String getDocument();
 
     String getFullName();
+
+    String getEmail();
+
+    String getPhone();
 }
