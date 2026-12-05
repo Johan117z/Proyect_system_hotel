@@ -5,7 +5,7 @@
 | | |
 | :--- | :--- |
 | **Estándar** | IEEE Std 830-1998 |
-| **Versión** | 2.0 (reemplaza la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
+| **Versión** | 2.1 (amplía la v2.0 con la API REST; la v2.0 reemplazó la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
 | **Aprendices** | Mateo Esteban Ramírez Garzón · Johan Andrés Liñán Esquivel |
 | **Instructor** | Carlos Julio |
 | **Programa** | Análisis y Desarrollo de Software (3239188) — SENA, Centro de la Industria, la Empresa y los Servicios, Neiva |
@@ -21,9 +21,20 @@ Este documento especifica de manera formal, completa y verificable los requisito
 
 La versión 2.0 conserva los 14 requisitos funcionales de la v1.0 (uno por cada historia de usuario de la Fase 1) y los alinea con lo construido en las fases siguientes: diagramas UML (Fase 3), base de datos relacional (Fase 4), prototipo de interfaz (Fase 5) y aplicación Java (Fase 6). La sección 4 resume los cambios.
 
+La versión 2.1 agrega una segunda forma de entrega, la API REST (Spring Boot + MySQL) con su cliente web, sin cambiar los 14 RF, las 15 RN ni los 28 CA. Todo lo que la v2.0 exige a la consola sigue vigente para la consola.
+
 ### 1.2 Alcance del sistema
 
-El Sistema de Gestión Hotelera es una aplicación de consola (CLI) desarrollada en Java que permite a un recepcionista gestionar habitaciones, huéspedes, reservas, check-in, servicios adicionales, check-out, facturación y pagos de un hotel. La aplicación mantiene la información en memoria (`List`/`ArrayList`). El modelo relacional de la Fase 4 queda diseñado y probado para una futura capa de persistencia, pero no se conecta en esta versión.
+El Sistema de Gestión Hotelera tiene dos variantes de entrega:
+
+| Variante | Proyecto | Interfaz | Datos |
+| :--- | :--- | :--- | :--- |
+| **Consola** (original) | `Sistema_hotel/` | CLI (línea de comandos) | En memoria (`List`/`ArrayList`) |
+| **API REST** (v2.1) | `sistemahotel/` | HTTP/JSON en `/api` + cliente web de la Fase 5 | MySQL 8 `system_hotel_db` |
+
+La consola mantiene la información en memoria y no se conecta a la base de datos (RS-02 [Consola]). La API persiste en MySQL 8 y expone los 14 RF mediante endpoints HTTP/JSON (RS-07 a RS-10 [API]).
+
+Las dos variantes **no comparten datos**: lo que se registre en la consola no aparece en la API y viceversa. Las etiquetas **[Consola]** y **[API]** marcan lo que aplica a una sola variante; lo que no lleva etiqueta aplica a las dos.
 
 Su propósito es estandarizar los procesos de recepción, evitar datos duplicados y errores de disponibilidad, y asegurar un cobro correcto de cada estadía.
 
@@ -43,6 +54,14 @@ Su propósito es estandarizar los procesos de recepción, evitar datos duplicado
 - **Cuenta saldada:** la factura de la estadía está emitida y pagada en su totalidad.
 - **Formato de fecha:** dd/mm/aaaa, uniforme en toda la entrada y salida de datos.
 - **Formato monetario:** pesos colombianos (COP), hasta dos decimales, con punto como separador de miles y coma decimal (ej. `$ 1.830.000 COP`, `$ 25.000,50 COP`).
+- **Medio de pago:** Efectivo, Tarjeta o Transferencia (`CASH`, `CARD`, `TRANSFER` en el cuerpo JSON de la API).
+- **API REST:** interfaz del sistema basada en HTTP que recibe y devuelve datos en formato JSON.
+- **HTTP/JSON:** protocolo de comunicación de la API; los clientes envían peticiones con cuerpo JSON y reciben respuestas con código de estado HTTP y cuerpo JSON.
+- **DTO:** Objeto de Transferencia de Datos; clase que representa la entrada o salida de un endpoint sin exponer el modelo interno.
+- **Endpoint:** URL de un recurso de la API (ej. `GET /api/rooms`).
+- **JPA:** Java Persistence API; especificación de persistencia relacional usada por la API para acceder a MySQL.
+- **CORS:** Cross-Origin Resource Sharing; mecanismo que permite o restringe peticiones desde otros orígenes (ej. el cliente web de la Fase 5).
+- **ISO 8601:** estándar internacional de representación de fechas y horas (ej. `2026-12-01`), usado en los cuerpos JSON de la API.
 
 **Estados del sistema** (se usan los mismos valores en Java y en la base de datos):
 
@@ -63,12 +82,12 @@ Su propósito es estandarizar los procesos de recepción, evitar datos duplicado
 - Fase 3 — Diagramas UML (`Fase3_Diagramas_UML/`).
 - Fase 4 — Modelo relacional `system_hotel_db` (`Fase4_Base_Datos/`).
 - Fase 5 — Prototipo de interfaz (`Fase5_Mockups/`).
-- Fase 6 — Aplicación Java (`Fase6_Desarrollo_Funcional/`).
+- Fase 6 — Aplicación Java (`Fase6_Desarrollo_Funcional/`): consola (`Sistema_hotel/`) y API REST (`sistemahotel/`); ver `sistemahotel/README.md`.
 - Matriz de trazabilidad detallada (requisito → clase → tabla): `docs/MATRIZ_TRAZABILIDAD.md`.
 
 ### 1.5 Visión general del documento
 
-La sección 2 describe el sistema, sus funciones, actores y restricciones. La sección 3 detalla los requisitos funcionales, no funcionales, interfaces, reglas de negocio y requisitos de datos. El Anexo A contiene los 28 criterios de aceptación (uno positivo y uno negativo por HU); el Anexo B, la matriz de trazabilidad; el Anexo C, los riesgos y limitaciones; el Anexo D, las fichas de casos de uso en formato IEEE 830 (ID, Nombre, Actores, Precondiciones, Flujo Normal, Flujos Alternativos, Flujos Anormales/Excepciones y Postcondiciones). La sección 4 registra el control de cambios.
+La sección 2 describe el sistema, sus funciones, actores y restricciones. La sección 3 detalla los requisitos funcionales, no funcionales, interfaces, reglas de negocio y requisitos de datos; la 3.3.3 documenta específicamente la interfaz de comunicación de la API REST. El Anexo A contiene los 28 criterios de aceptación (uno positivo y uno negativo por HU); el Anexo B, la matriz de trazabilidad; el Anexo C, los riesgos y limitaciones; el Anexo D, las fichas de casos de uso en formato IEEE 830 (ID, Nombre, Actores, Precondiciones, Flujo Normal, Flujos Alternativos, Flujos Anormales/Excepciones y Postcondiciones). La sección 4 registra el control de cambios.
 
 ---
 
@@ -76,7 +95,7 @@ La sección 2 describe el sistema, sus funciones, actores y restricciones. La se
 
 ### 2.1 Perspectiva del producto
 
-Producto independiente y autocontenido, sin integraciones con sistemas externos. Reemplaza procesos manuales o dispersos de recepción por una única aplicación de consola. Su diseño separa el modelo de dominio de la interfaz para facilitar, en fases futuras, la conexión con la base de datos de la Fase 4 y una interfaz gráfica como la propuesta en la Fase 5.
+Producto con dos variantes: una aplicación de consola (CLI) autocontenida y una API REST con base de datos. La consola reemplaza procesos manuales o dispersos de recepción por una única aplicación local. Su diseño separa el modelo de dominio de la interfaz para facilitar, en fases futuras, la conexión con la base de datos de la Fase 4 y una interfaz gráfica como la propuesta en la Fase 5. La API REST es la evolución prevista que ya anunciaba la v2.0: depende de MySQL 8 y de clientes HTTP, y expone los mismos 14 RF mediante endpoints HTTP/JSON.
 
 ### 2.2 Funciones del producto
 
@@ -93,21 +112,33 @@ Producto independiente y autocontenido, sin integraciones con sistemas externos.
 | Recepcionista | Principal | Interactúa directamente con el sistema: registra y consulta habitaciones y huéspedes, gestiona reservas, realiza check-in y check-out, registra servicios, genera facturas y registra pagos. |
 | Huésped | Secundario / pasivo | No opera el sistema. Es el sujeto de los datos (nombre, documento, contacto) y el origen de las solicitudes que el recepcionista registra. |
 | Sistema | Interno | Mantiene estados, valida restricciones, controla la disponibilidad y calcula la facturación. |
+| Cliente HTTP [API] | Secundario | Actúa en nombre del recepcionista desde el cliente web (Fase 5) para enviar peticiones a la API; no agrega funciones nuevas, solo las expone por HTTP. |
+| Servidor MySQL [API] | Interno | Almacena persistentemente habitaciones, huéspedes, reservas, facturas y pagos de la variante API; es la fuente de verdad (`ddl-auto=none`). |
 
 ### 2.4 Restricciones generales
 
-- **RS-01:** La aplicación se desarrolla en Java y se ejecuta mediante interfaz de consola (CLI). La interfaz gráfica de la Fase 5 es una propuesta para una versión futura y no forma parte de este alcance.
-- **RS-02:** La aplicación gestiona la información en memoria (`List`/`ArrayList`). El modelo relacional de la Fase 4 (MySQL 8) queda diseñado, documentado y probado, pero la aplicación no se conecta a él en esta versión (ver 3.5 y riesgo R-01).
+- **RS-01 [Consola]:** La aplicación de consola se desarrolla en Java y se ejecuta mediante interfaz de línea de comandos (CLI). La interfaz gráfica de la Fase 5 es una propuesta para una versión futura y no forma parte de este alcance. La API REST usa HTTP/JSON como interfaz (ver RS-07 a RS-10).
+- **RS-02 [Consola]:** La aplicación de consola gestiona la información en memoria (`List`/`ArrayList`). El modelo relacional de la Fase 4 (MySQL 8) queda diseñado, documentado y probado, pero la aplicación de consola no se conecta a él en esta versión (ver 3.5 y riesgo R-01).
 - **RS-03:** Los identificadores del código (clases, métodos, atributos y variables) se escriben en inglés. Los comentarios y los mensajes que ve el usuario se escriben en español, el idioma de los usuarios y del equipo. *(Cambio frente a la v1.0, que pedía también comentarios en inglés.)*
-- **RS-04:** Solo se usan las librerías estándar del JDK, sin frameworks ni dependencias externas.
+- **RS-04 [Consola]:** La aplicación de consola solo usa las librerías estándar del JDK, sin frameworks ni dependencias externas. La API REST usa únicamente las dependencias declaradas en RS-07.
 - **RS-05:** El diseño mantiene responsabilidades claras en las clases, sin concentrar la lógica del sistema en una sola clase.
-- **RS-06:** Fechas y valores monetarios usan el formato único definido en 1.3, para evitar ambigüedades en los cálculos de facturación y disponibilidad.
+- **RS-06:** Fechas y valores monetarios usan el formato único definido en 1.3, para evitar ambigüedades en los cálculos de facturación y disponibilidad. En los cuerpos JSON de la API las fechas usan ISO 8601 (`aaaa-mm-dd`) y los montos son numéricos (RS-09 [API]).
+- **RS-07 [API]:** La API REST se construye con Spring Boot 4.2 y Java 25. Las únicas dependencias son: `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `mysql-connector-j` y `spring-boot-devtools` (solo en desarrollo).
+- **RS-08 [API]:** La API usa MySQL 8 y la base de datos `system_hotel_db`. El script SQL de la Fase 4 es la fuente de verdad (`ddl-auto=none`); las credenciales se pasan mediante las variables de entorno `DB_URL`, `DB_USER` y `DB_PASSWORD`.
+- **RS-09 [API]:** Los cuerpos JSON usan fechas en formato ISO 8601 (`aaaa-mm-dd`), montos numéricos y los enumerados definidos en 1.3. Los mensajes que ve el usuario en la interfaz usan dd/mm/aaaa y COP, con zona horaria `America/Bogota`.
+- **RS-10 [API]:** En esta versión la API no tiene autenticación. El login con roles del cliente web es solo una propuesta de la interfaz (ver riesgo R-02).
 
 ### 2.5 Supuestos y dependencias
 
+**Consola:**
 - Un único recepcionista opera el sistema por sesión, sin concurrencia ni control de acceso (ver riesgos R-02 y R-04).
 - El equipo de ejecución cuenta con una JVM compatible con **Java 17** o superior (versión LTS usada por el proyecto Maven de la Fase 6).
-- Al no existir persistencia en la aplicación (RS-02), la información se pierde al cerrar el programa (ver riesgo R-01).
+- Al no existir persistencia en la aplicación (RS-02 [Consola]), la información se pierde al cerrar el programa (ver riesgo R-01).
+
+**API:**
+- Java 25 y MySQL 8 con el script de la Fase 4 ya cargado (RS-07 y RS-08 [API]).
+- Varios clientes pueden conectarse a la vez (ver RNF09 [API]).
+- Solo se usa dentro de la intranet mientras no exista autenticación (RS-10 [API]).
 
 ---
 
@@ -116,6 +147,8 @@ Producto independiente y autocontenido, sin integraciones con sistemas externos.
 ### 3.1 Requisitos funcionales
 
 Cada requisito corresponde a una de las 14 historias de usuario de la Fase 1 (RF-*n* ↔ HU-*n*). Cada descripción incluye el comportamiento ante datos válidos y ante la condición de error, para cumplir el criterio de verificabilidad del estándar IEEE 830.
+
+En la API REST, "informar" al usuario se traduce en una respuesta JSON con código de estado HTTP y cuerpo de error (ej. RF-09 con cruce de fechas → `409 BUSINESS_RULE_VIOLATION`, `rule = RN-05`). La confirmación para eliminar o cancelar la pide la interfaz, no la API.
 
 #### Épica 1 — Habitaciones
 
@@ -160,17 +193,69 @@ Cada requisito corresponde a una de las 14 historias de usuario de la Fase 1 (RF
 
 | ID | Atributo | Descripción |
 | :--- | :--- | :--- |
-| **RNF01** | Mantenibilidad | El código sigue principios de POO (encapsulamiento, herencia, polimorfismo, interfaces) y SOLID, organizado en modelo (entidades), servicios (`RoomService`, `GuestService`, `ReservationService`, `BillingService`, uno por épica), almacenamiento (`HotelStore`) e interfaz de consola, sin lógica de negocio en la capa de presentación. |
+| **RNF01** | Mantenibilidad | El código sigue principios de POO (encapsulamiento, herencia, polimorfismo, interfaces) y SOLID, organizado en modelo (entidades), servicios (`RoomService`, `GuestService`, `ReservationService`, `BillingService`, uno por épica), almacenamiento (`HotelStore`) e interfaz de consola, sin lógica de negocio en la capa de presentación. En la API, se suman las capas controllers, services, repositories, models y dto. |
 | **RNF02** | Mantenibilidad | Los identificadores del código están en inglés y siguen las convenciones de Java (camelCase, PascalCase), conforme a RS-03. |
 | **RNF03** | Usabilidad | Todos los menús presentan opciones numeradas de forma secuencial e incluyen siempre una opción para volver. El 100 % de las opciones mostradas tiene una acción implementada. Las acciones que no se pueden deshacer (eliminar, cancelar) piden confirmación. |
 | **RNF04** | Confiabilidad | El sistema valida toda entrada (tipo de dato, campos vacíos, rangos, formatos) y captura las excepciones de forma controlada, de modo que ningún dato inválido cierre la aplicación. |
-| **RNF05** | Rendimiento | Búsquedas, consultas, registros y cálculo de disponibilidad responden en menos de 1 segundo para un volumen de hasta 500 registros en memoria, medido con prueba manual. |
-| **RNF06** | Portabilidad | La aplicación compila y se ejecuta en una JVM compatible con **Java 17** o superior, usando solo librerías estándar del JDK (RS-04). *(La v1.0 indicaba Java 8; se actualizó porque el proyecto usa construcciones de Java 17, versión LTS.)* |
+| **RNF05** | Rendimiento | Búsquedas, consultas, registros y cálculo de disponibilidad responden en menos de 1 segundo para un volumen de hasta 500 registros en memoria, medido con prueba manual. **[API]:** cada petición HTTP con MySQL responde en menos de 1 segundo con los datos de prueba. |
+| **RNF06** | Portabilidad | La aplicación de consola compila y se ejecuta en una JVM compatible con **Java 17** o superior, usando solo librerías estándar del JDK (RS-04 [Consola]). La API REST requiere **Java 25** y Spring Boot 4.2 (RS-07 [API]). *(La v1.0 indicaba Java 8; se actualizó porque el proyecto usa construcciones de Java 17, versión LTS.)* |
 | **RNF07** | Consistencia de datos | Fechas en formato dd/mm/aaaa y valores monetarios en COP con hasta dos decimales, de forma uniforme en toda la aplicación (RS-06). Los montos se manejan con `BigDecimal` para evitar errores de redondeo. |
+| **RNF08** | Interoperabilidad | La API usa un envoltorio de respuesta `{success, data, error, meta}` y códigos HTTP 200, 201, 400, 404, 409 y 500. |
+| **RNF09** | Concurrencia | Los códigos de reserva `RES-AAAA-NNN` se generan con `code_sequences` y `SELECT … FOR UPDATE`; RN-05 se aplica dentro de una transacción para evitar cruces de fechas bajo acceso concurrente. |
+| **RNF10** | Seguridad básica | Validación en dos capas (formulario del cliente y `@Valid` en los DTO), sin stack trace en las respuestas 500, y CORS configurable mediante `CORS_ORIGINS`. |
 
 ### 3.3 Interfaces externas
 
-El sistema no tiene interfaces con hardware, software de terceros ni comunicación en red. La única interfaz de usuario es la consola (RS-01).
+#### 3.3.1 Interfaz de usuario
+
+- **Consola:** menú numerado con opción *Volver*, acciones numeradas secuencialmente, confirmación en acciones irreversibles (RS-03).
+- **Cliente web (Fase 5):** disponible en `http://localhost:8080/`; se comunica con la API mediante HTTP/JSON.
+
+#### 3.3.2 Interfaz de software
+
+- **Base de datos:** MySQL 8 mediante JPA (RS-08 [API]); el script SQL de la Fase 4 es la fuente de verdad.
+- **Consola:** no tiene interfaz de software externo; los datos viven en memoria durante la ejecución (RS-02 [Consola]).
+
+#### 3.3.3 Comunicaciones (API REST)
+
+La API escucha en el puerto `8080` y expone HTTP/JSON. Los 14 RF se mapean a los siguientes endpoints (detalle completo en `sistemahotel/README.md`):
+
+| Endpoint | Método | RF | Descripción |
+| :--- | :--- | :--- | :--- |
+| `/api/rooms` | GET | RF-04 | Listar habitaciones |
+| `/api/rooms` | POST | RF-01 | Registrar habitación |
+| `/api/rooms/{number}` | GET | RF-02 | Buscar habitación |
+| `/api/rooms/{number}` | PUT | RF-02 | Modificar habitación |
+| `/api/rooms/{number}` | DELETE | RF-03 | Eliminar habitación |
+| `/api/guests` | GET | RF-08 | Buscar huéspedes |
+| `/api/guests` | POST | RF-05 | Registrar huésped |
+| `/api/guests/{id}` | PUT | RF-06 | Editar huésped |
+| `/api/guests/{id}` | DELETE | RF-07 | Eliminar huésped |
+| `/api/reservations` | POST | RF-09 | Crear reserva |
+| `/api/reservations/{code}` | GET | RF-09 | Consultar reserva |
+| `/api/reservations/{code}/cancel` | POST | RF-10 | Cancelar reserva |
+| `/api/rooms/available` | GET | RF-11 | Consultar disponibilidad |
+| `/api/reservations/{code}/checkin` | POST | RF-12 | Check-in |
+| `/api/reservations/{code}/checkout` | POST | RF-13 | Check-out |
+| `/api/reservations/{code}/invoice` | POST | RF-14 | Generar factura |
+| `/api/invoices/{id}/pay` | POST | RF-14 | Registrar pago |
+
+**Funciones de soporte (sin RF propio, se dejan en este alcance para no crear RF-15+):**
+- `GET /api/reservations` — listar todas las reservas
+- `GET /api/invoices` — listar todas las facturas
+- `GET /api/invoices/payments` — listar pagos
+- `PATCH /api/reservations/{code}/status` — cambiar estado de reserva (exige RN-15)
+
+**Tabla de errores de la API:**
+
+| Código HTTP | Cuerpo `error` | Cuándo aplica |
+| :--- | :--- | :--- |
+| 400 | `BUSINESS_RULE_VIOLATION` + `rule` | Datos inválidos o regla de negocio violada (ej. RN-05) |
+| 404 | `NOT_FOUND` | Recurso no existe |
+| 409 | `BUSINESS_RULE_VIOLATION` + `rule = RN-05` | Cruce de fechas al crear reserva |
+| 500 | `INTERNAL_ERROR` | Error interno (sin stack trace al cliente) |
+
+El sistema de consola no tiene interfaces con hardware, software de terceros ni comunicación en red. La única interfaz de usuario de la consola es la línea de comandos (RS-01 [Consola]).
 
 ### 3.4 Reglas de negocio
 
@@ -196,7 +281,7 @@ RN-01 a RN-11 provienen de la Fase 1 y de la v1.0. RN-12 a RN-15 se agregaron en
 
 ### 3.5 Requisitos de datos
 
-La aplicación mantiene los datos en memoria durante la ejecución (RS-02). Las restricciones de los datos son las mismas en Java (validaciones de las clases) y en el modelo relacional de la Fase 4:
+**[Consola]** los datos se mantienen en memoria durante la ejecución (RS-02 [Consola]). **[API]** los datos se persisten en MySQL 8 (`system_hotel_db`) mediante JPA (RS-08 [API]); el script SQL de la Fase 4 es la fuente de verdad (`ddl-auto=none`). Las restricciones de los datos son las mismas en Java (validaciones de las clases) y en el modelo relacional de la Fase 4:
 
 | Dato | Regla |
 | :--- | :--- |
@@ -211,6 +296,8 @@ La aplicación mantiene los datos en memoria durante la ejecución (RS-02). Las 
 | Código de reserva | `RES-AAAA-NNN` (año de entrada y consecutivo) |
 | Servicio adicional | Descripción obligatoria (máx. 80 caracteres), valor mayor que cero |
 | Medio de pago | Efectivo, Tarjeta o Transferencia |
+
+**[API]** además, la tabla `code_sequences` genera los códigos de reserva `RES-AAAA-NNN` de forma única y concurrente (RNF09).
 
 El modelo relacional (tablas `guests`, `rooms`, `reservations`, `additional_services`, `invoices` y `payments`, con restricciones `CHECK`, `UNIQUE`, claves foráneas y triggers para RN-05, RN-09, RN-11, RN-12 y RF-14) está en `Fase4_Base_Datos/`.
 
@@ -255,22 +342,22 @@ Un criterio positivo y uno negativo por cada historia de usuario, alineados uno 
 
 ## Anexo B. Matriz de trazabilidad
 
-| HU | Descripción | RF | RN | CA | CU |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| HU-01 | Registro de habitaciones | RF-01 | RN-01 | CA-01, CA-02 | CU-01 |
-| HU-02 | Modificación de habitaciones | RF-02 | RN-14 | CA-03, CA-04 | CU-01 |
-| HU-03 | Eliminación de habitaciones | RF-03 | RN-02 | CA-05, CA-06 | CU-01 |
-| HU-04 | Listado de habitaciones | RF-04 | — | CA-07, CA-08 | CU-01 |
-| HU-05 | Registro de huéspedes | RF-05 | RN-03 | CA-09, CA-10 | — |
-| HU-06 | Actualización de datos de huésped | RF-06 | — | CA-11, CA-12 | — |
-| HU-07 | Eliminación de huésped | RF-07 | RN-04 | CA-13, CA-14 | — |
-| HU-08 | Consulta de huéspedes | RF-08 | — | CA-15, CA-16 | — |
-| HU-09 | Creación de reserva | RF-09 | RN-05, RN-13 | CA-17, CA-18 | CU-02 |
-| HU-10 | Cancelación de reserva | RF-10 | RN-06 | CA-19, CA-20 | — |
-| HU-11 | Consulta de disponibilidad | RF-11 | RN-07 | CA-21, CA-22 | CU-02 |
-| HU-12 | Registro de check-in | RF-12 | RN-08, RN-15 | CA-23, CA-24 | CU-03 |
-| HU-13 | Registro de check-out | RF-13 | RN-09, RN-10, RN-15 | CA-25, CA-26 | CU-03 |
-| HU-14 | Generación de factura | RF-14 | RN-11, RN-12 | CA-27, CA-28 | CU-03 |
+| HU | Descripción | RF | RN | CA | CU | Endpoint (API) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| HU-01 | Registro de habitaciones | RF-01 | RN-01 | CA-01, CA-02 | CU-01 | `POST /api/rooms` |
+| HU-02 | Modificación de habitaciones | RF-02 | RN-14 | CA-03, CA-04 | CU-01 | `PUT /api/rooms/{number}` |
+| HU-03 | Eliminación de habitaciones | RF-03 | RN-02 | CA-05, CA-06 | CU-01 | `DELETE /api/rooms/{number}` |
+| HU-04 | Listado de habitaciones | RF-04 | — | CA-07, CA-08 | CU-01 | `GET /api/rooms` |
+| HU-05 | Registro de huéspedes | RF-05 | RN-03 | CA-09, CA-10 | — | `POST /api/guests` |
+| HU-06 | Actualización de datos de huésped | RF-06 | — | CA-11, CA-12 | — | `PUT /api/guests/{id}` |
+| HU-07 | Eliminación de huésped | RF-07 | RN-04 | CA-13, CA-14 | — | `DELETE /api/guests/{id}` |
+| HU-08 | Consulta de huéspedes | RF-08 | — | CA-15, CA-16 | — | `GET /api/guests` |
+| HU-09 | Creación de reserva | RF-09 | RN-05, RN-13 | CA-17, CA-18 | CU-02 | `POST /api/reservations` |
+| HU-10 | Cancelación de reserva | RF-10 | RN-06 | CA-19, CA-20 | — | `POST /api/reservations/{code}/cancel` |
+| HU-11 | Consulta de disponibilidad | RF-11 | RN-07 | CA-21, CA-22 | CU-02 | `GET /api/rooms/available` |
+| HU-12 | Registro de check-in | RF-12 | RN-08, RN-15 | CA-23, CA-24 | CU-03 | `POST /api/reservations/{code}/checkin` |
+| HU-13 | Registro de check-out | RF-13 | RN-09, RN-10, RN-15 | CA-25, CA-26 | CU-03 | `POST /api/reservations/{code}/checkout` |
+| HU-14 | Generación de factura | RF-14 | RN-11, RN-12 | CA-27, CA-28 | CU-03 | `POST /api/reservations/{code}/invoice` |
 
 La relación de cada requisito con las clases Java y las tablas de la base de datos está en `docs/MATRIZ_TRAZABILIDAD.md`.
 
@@ -280,11 +367,12 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 
 | ID | Riesgo | Estado en la v2.0 |
 | :--- | :--- | :--- |
-| **R-01** | Pérdida de datos al cerrar la aplicación, porque no hay persistencia (RS-02). | **Mitigado parcialmente:** el modelo relacional de la Fase 4 está diseñado y probado; falta conectar la aplicación (JDBC o un framework de persistencia) en una fase futura. |
-| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la CLI.** El prototipo de la Fase 5 demuestra un control de acceso por roles (Administrador / Recepcionista), pero solo como propuesta: sus credenciales están dentro de la página y no son seguras. |
+| **R-01** | Pérdida de datos al cerrar la aplicación, porque no hay persistencia (RS-02). | **Abierto en la consola.** **Cerrado en la API:** la persistencia en MySQL 8 ya está conectada (RS-08 [API]). |
+| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola y en la API.** La API no tiene autenticación (RS-10 [API]) y CORS acepta `*` por defecto. El prototipo de la Fase 5 demuestra un control de acceso por roles (Administrador / Recepcionista), pero solo como propuesta: sus credenciales están dentro de la página y no son seguras. |
 | **R-03** | Sin registro de auditoría de quién realiza cada operación. | **Abierto.** La base de datos guarda fechas de creación, emisión y pago, pero no el usuario. |
-| **R-04** | Concurrencia no soportada: un único usuario por sesión. | **Abierto.** Deberá revisarse al conectar la base de datos. |
+| **R-04** | Concurrencia no soportada: un único usuario por sesión. | **Abierto en la consola.** **Mitigada en la API:** `code_sequences` + `SELECT … FOR UPDATE` y transacción para RN-05 (RNF09 [API]). |
 | **R-05** | Formato de validación de contacto no definido. | **Cerrado:** correo con formato válido (máx. 80 caracteres) y teléfono de 10 dígitos (ver 3.5). |
+| **R-06** | Divergencia entre variantes: la consola y la API pueden evolucionar por separado y dejar de estar sincronizadas. | **Abierto.** Se mitiga manteniendo los 14 RF, las 15 RN y los 28 CA idénticos en ambas variantes, y revisando la matriz de trazabilidad en cada cambio. |
 
 ---
 
@@ -344,3 +432,4 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | 2.0 | RS-02 menciona el modelo relacional de la Fase 4; RS-03 admite comentarios y mensajes en español; RNF06 pasa de Java 8 a Java 17. | Reflejar lo construido en las Fases 4 y 6. |
 | 2.0 | RN-11 fija la tarifa y el cargo extra en el check-in; RN-13 limita la anticipación y la duración de las reservas (cambios posteriores al PDF v2.0). | Cobrar lo acordado y evitar fechas sin sentido. |
 | 2.0 | Anexo B corregido (la tabla de la v1.0 tenía filas desalineadas) y Anexo C con el estado de cada riesgo. | Trazabilidad verificable. |
+| 2.1 | Se añade la variante API REST (Spring Boot + MySQL) con sus propios RS-07 a RS-10, RNF08 a RNF10, interfaces 3.3.1 a 3.3.3, columna de endpoints en el Anexo B y riesgos R-01 cerrado/R-06 nuevo en el Anexo C. RNF06 distingue Java 17 (consola) y Java 25 (API). Los 14 RF, las 15 RN y los 28 CA no cambian. | Ampliar el alcance documentado sin romper lo ya aprobado en la v2.0. |
