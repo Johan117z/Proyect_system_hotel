@@ -136,6 +136,51 @@ const ux = {
   }
 };
 
-module.exports = [money, ux, limits, ...layout('admin'), ...layout('recepcion')];
+const theme = {
+  name: 'bloque C · bombilla: preferencia, accesibilidad, teclado, movimiento reducido e impresión',
+  async run(page) {
+    await page.size(1280, 800);
+    await page.media({ 'prefers-color-scheme': 'dark' }); await page.fresh();
+    const a = await inPage(page, `
+      const b = $('.login-theme');
+      check(document.documentElement.dataset.theme === 'dark', 'sin elección debe seguir al sistema (oscuro)');
+      check(b.getAttribute('aria-pressed') === 'true' && b.getAttribute('aria-label') === 'Activar modo claro', 'estado accesible en oscuro');
+      b.click(); check(b.classList.contains('lighting'), 'falta la animación de encendido'); await wait(700);
+      check(document.documentElement.dataset.theme === 'light' && localStorage.getItem('gc_theme') === 'light', 'no cambió o no guardó');
+      check(b.getAttribute('aria-pressed') === 'false' && b.getAttribute('aria-label') === 'Activar modo oscuro', 'etiqueta dinámica');
+      check(!b.classList.contains('lighting'), 'la animación debe terminar');
+    `);
+    await page.load();
+    a.push(...await inPage(page, `check(document.documentElement.dataset.theme === 'light', 'la elección guardada debe ganar al sistema');`));
+    await page.eval(`document.querySelector('.login-theme').focus()`);
+    await page.key('Enter', 'Enter', 13); await new Promise(r => setTimeout(r, 700));
+    a.push(...await inPage(page, `
+      check(document.documentElement.dataset.theme === 'dark', 'no funciona con teclado');
+      GC.auth.login('admin', 'admin123'); GC.ui.showApp(); await wait(100);
+      const t = $('.topbar .theme-toggle'); check(t.getAttribute('aria-pressed') === 'true' && !!t.querySelector('svg.bulb .chain'), 'bombilla en la barra superior');
+      GC.ui.go('facturacion'); check(getComputedStyle(document.documentElement).colorScheme === 'dark', 'color-scheme oscuro');
+      const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k) { if (k === 'gc_theme') throw new Error('bloqueado'); return set.apply(this, arguments); };
+      t.click(); await wait(700); Storage.prototype.setItem = set;
+      check(document.documentElement.dataset.theme === 'light' && /no permite guardar/.test($('#toasts').textContent), 'debe cambiar y avisar si no puede guardar');
+      t.click(); await wait(700);
+    `));
+    await page.media({}, 'print');
+    a.push(...await inPage(page, `
+      const s = getComputedStyle(document.documentElement);
+      check(s.getPropertyValue('--surface').trim().toUpperCase() === '#FFFFFF' && s.colorScheme === 'light', 'al imprimir debe usarse el tema claro: ' + s.getPropertyValue('--surface'));
+    `));
+    await page.media({ 'prefers-reduced-motion': 'reduce' });
+    a.push(...await inPage(page, `
+      const t = $('.topbar .theme-toggle'), before = document.documentElement.dataset.theme; t.click();
+      check(document.documentElement.dataset.theme !== before && !t.classList.contains('lighting') && !t.classList.contains('dimming'), 'con movimiento reducido el cambio es instantáneo');
+    `));
+    await page.media({ 'prefers-color-scheme': 'light' }); await page.fresh();
+    a.push(...await inPage(page, `check(document.documentElement.dataset.theme === 'light', 'sin elección debe seguir al sistema (claro)');`));
+    await page.media({});
+    return a;
+  }
+};
+
+module.exports = [theme, money, ux, limits, ...layout('admin', 'claro'), ...layout('recepcion', 'claro'), ...layout('admin', 'oscuro'), ...layout('recepcion', 'oscuro')];
 module.exports.inPage = inPage;
 module.exports.layout = layout;

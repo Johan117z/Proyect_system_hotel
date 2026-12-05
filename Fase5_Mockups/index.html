@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gran Continental · Gestión hotelera</title>
+<!-- Tema antes del primer pintado, para que no haya destello blanco: lo guardado o, si nunca se eligió, la preferencia del sistema -->
+<script>(function(){var t=null;try{t=localStorage.getItem('gc_theme')}catch(e){}if(t!=='dark'&&t!=='light')t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Fuentes web opcionales: sin conexión se usan Georgia y la fuente del sistema -->
@@ -33,6 +35,7 @@
       <ul class="art-chips"><li>Calendario de ocupación</li><li>Cuenta detallada</li><li>Roles y auditoría</li></ul>
     </section>
     <section class="login-panel">
+      <button type="button" class="theme-toggle login-theme" aria-pressed="false" aria-label="Activar modo oscuro"></button>
       <div class="login-card">
         <h2>Iniciar sesión</h2>
         <p class="lead">Ingrese con su usuario del personal.</p>
@@ -62,6 +65,7 @@
       <button type="button" class="icon-btn" id="menuBtn" aria-label="Abrir menú" aria-expanded="false"></button>
       <div class="ttl"><nav class="crumbs" aria-label="Migas de pan"><span id="crumbSection"></span><span aria-hidden="true">/</span><span id="crumbPage" aria-current="page"></span></nav><h1 id="pageTitle">Panel</h1></div>
       <button type="button" class="search-btn" id="searchBtn" aria-label="Búsqueda global (Ctrl+K)" aria-keyshortcuts="Control+K"></button>
+      <button type="button" class="theme-toggle" aria-pressed="false" aria-label="Activar modo oscuro"></button>
       <div class="user-chip"><span class="avatar" id="avatar" aria-hidden="true">?</span><span class="who"><b id="userName">—</b><span class="role-badge" id="userRole">—</span></span></div>
       <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" aria-label="Cerrar sesión"></button>
     </header>
@@ -91,6 +95,7 @@
 <script src="js/data/seed.js"></script>
 <script src="js/ui/icons.js"></script>
 <script src="js/ui/components.js"></script>
+<script src="js/ui/theme.js"></script>
 <script src="js/ui/chart.js"></script>
 <script src="js/ui/views/dashboard.js"></script>
 <script src="js/ui/views/calendar.js"></script>

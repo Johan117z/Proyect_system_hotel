@@ -172,6 +172,7 @@ ui.action('demo.reset', 'demo.reset', () => ui.confirmModal({
 function start() {
   GC.repo.load();
   GC.auth.load();
+  ui.initTheme();
   ui.initLogin();
   $('#logoutBtn').innerHTML = `${ui.ico('logout', 16)}<span>Salir</span>`;
   $('#logoutBtn').addEventListener('click', () => { logout(); ui.toast('Sesión cerrada', 'info'); });
