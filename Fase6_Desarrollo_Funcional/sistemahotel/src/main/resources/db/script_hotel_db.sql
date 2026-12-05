@@ -51,10 +51,15 @@ CREATE TABLE reservations (
     check_in_date    DATE NOT NULL,
     check_out_date   DATE NOT NULL,
     status           ENUM('PENDING', 'ACTIVE', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'PENDING',
+    night_rate        DECIMAL(10, 2) NULL,                  -- RN-11: tarifa fijada en el check-in
+    extra_service_fee DECIMAL(10, 2) NULL,                  -- RN-11: cargo de la suite fijado en el check-in
     created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_reservations_code UNIQUE (reservation_code),
     CONSTRAINT ck_reservations_code CHECK (reservation_code REGEXP '^RES-[0-9]{4}-[0-9]{3,}$'),
     CONSTRAINT ck_reservations_dates CHECK (check_out_date > check_in_date),
+    -- RN-11: toda estadía iniciada (ACTIVE o COMPLETED) tiene su precio fijado
+    CONSTRAINT ck_reservations_price CHECK ((night_rate IS NULL) = (extra_service_fee IS NULL)
+                                            AND (status IN ('PENDING', 'CANCELLED') OR night_rate IS NOT NULL)),
     CONSTRAINT fk_reservations_guest FOREIGN KEY (guest_id) REFERENCES guests (id) ON DELETE RESTRICT,
     CONSTRAINT fk_reservations_room  FOREIGN KEY (room_id)  REFERENCES rooms (id)  ON DELETE RESTRICT,
     -- Acelera la consulta de cruce de fechas de RN-05 / RN-07
@@ -162,6 +167,11 @@ END$$
 CREATE TRIGGER trg_reservations_no_overlap_update BEFORE UPDATE ON reservations
 FOR EACH ROW
 BEGIN
+    -- RN-11: el precio fijado en el check-in no cambia.
+    IF OLD.night_rate IS NOT NULL
+       AND NOT (NEW.night_rate <=> OLD.night_rate AND NEW.extra_service_fee <=> OLD.extra_service_fee) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'RN-11: la tarifa fijada en el check-in no se puede cambiar.';
+    END IF;
     -- RN-09: el check-out (COMPLETED) exige la factura pagada.
     IF NEW.status = 'COMPLETED' AND OLD.status <> 'COMPLETED' AND NOT EXISTS (
         SELECT 1 FROM invoices i JOIN payments p ON p.invoice_id = i.id
@@ -188,6 +198,11 @@ BEGIN
        OR NEW.additional_services <> (SELECT COALESCE(SUM(amount), 0) FROM additional_services
                                        WHERE reservation_id = NEW.reservation_id) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'RN-11: las noches o los servicios no coinciden con la estadía.';
+    END IF;
+    -- RN-11: la tarifa y el cargo extra son los fijados en el check-in.
+    IF NOT EXISTS (SELECT 1 FROM reservations WHERE id = NEW.reservation_id
+                    AND night_rate = NEW.night_rate AND extra_service_fee = NEW.extra_service_fee) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'RN-11: la tarifa no coincide con la fijada en el check-in.';
     END IF;
 END$$
 
@@ -245,9 +260,10 @@ SET @stay_out   = CURDATE() - INTERVAL 5 DAY;
 SET @booked_in  = CURDATE();
 SET @booked_out = CURDATE() + INTERVAL 3 DAY;
 
-INSERT INTO reservations (reservation_code, guest_id, room_id, check_in_date, check_out_date, status) VALUES
-(CONCAT('RES-', YEAR(@stay_in),   '-001'), 1, 3, @stay_in,   @stay_out,   'ACTIVE'),
-(CONCAT('RES-', YEAR(@booked_in), '-002'), 2, 1, @booked_in, @booked_out, 'PENDING');
+INSERT INTO reservations (reservation_code, guest_id, room_id, check_in_date, check_out_date, status,
+                          night_rate, extra_service_fee) VALUES
+(CONCAT('RES-', YEAR(@stay_in),   '-001'), 1, 3, @stay_in,   @stay_out,   'ACTIVE',  350000.00, 50000.00),
+(CONCAT('RES-', YEAR(@booked_in), '-002'), 2, 1, @booked_in, @booked_out, 'PENDING', NULL,      NULL);
 
 -- La próxima reserva creada por la API recibe el número 003
 INSERT INTO code_sequences (name, next_value) VALUES ('reservation', 3);

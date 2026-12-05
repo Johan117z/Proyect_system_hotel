@@ -20,6 +20,8 @@ public record ReservationResponseDTO(
         LocalDate checkOutDate,
         long stayDays,
         ReservationStatus status,
+        BigDecimal nightRate,          // RN-11: fijados en el check-in; null sin ingreso
+        BigDecimal extraServiceFee,
         List<AdditionalServiceResponseDTO> services,
         BigDecimal servicesTotal) {
 
@@ -35,6 +37,8 @@ public record ReservationResponseDTO(
                 reservation.getCheckOutDate(),
                 reservation.getStayDays(),
                 reservation.getStatus(),
+                reservation.getNightRate(),
+                reservation.getExtraServiceFee(),
                 reservation.getServices().stream().map(AdditionalServiceResponseDTO::from).toList(),
                 reservation.getServicesTotal());
     }

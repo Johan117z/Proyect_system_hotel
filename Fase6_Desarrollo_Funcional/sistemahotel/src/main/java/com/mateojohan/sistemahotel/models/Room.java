@@ -66,14 +66,6 @@ public abstract class Room {
     /** Cada subclase declara su tipo; coincide con su @DiscriminatorValue. */
     public abstract RoomType getType();
 
-    /** RN-11: noches × tarifa + cargo extra de la habitación (cero salvo en suites). */
-    public BigDecimal calculatePrice(long nights) {
-        if (nights <= 0) {
-            throw new IllegalArgumentException("La estadía debe ser de al menos una noche.");
-        }
-        return pricePerNight.multiply(BigDecimal.valueOf(nights)).add(extraServiceFee);
-    }
-
     /** RN-13: una habitación en mantenimiento no se puede reservar. */
     public boolean isBookable() {
         return status != RoomStatus.MAINTENANCE;

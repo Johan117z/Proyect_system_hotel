@@ -1,6 +1,7 @@
 package com.mateojohan.sistemahotel.services;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -27,6 +28,11 @@ import com.mateojohan.sistemahotel.utils.FormatUtils;
 @Service
 public class ReservationService {
 
+    /** RN-13: anticipación máxima de la fecha de entrada. */
+    private static final int MAX_YEARS_AHEAD = 2;
+    /** RN-13: duración máxima de una reserva. */
+    private static final int MAX_STAY_NIGHTS = 365;
+
     private final ReservationRepository reservationRepository;
     private final AdditionalServiceRepository additionalServiceRepository;
     private final InvoiceRepository invoiceRepository;
@@ -51,7 +57,7 @@ public class ReservationService {
         this.codeGenerator = codeGenerator;
     }
 
-    /** HU-09 / RN-05 (sin cruce de fechas) y RN-13 (ni en mantenimiento ni en el pasado). */
+    /** HU-09 / RN-05 (sin cruce de fechas) y RN-13 (límites de fechas y habitación en mantenimiento). */
     @Transactional
     public ReservationResponseDTO create(ReservationRequestDTO request) {
         LocalDate checkIn = request.checkInDate();
@@ -61,6 +67,13 @@ public class ReservationService {
         RoomService.validateRange(checkIn, checkOut);
         if (checkIn.isBefore(LocalDate.now())) {
             throw new BusinessRuleException("RN-13", "La fecha de entrada no puede ser anterior a hoy.");
+        }
+        if (checkIn.isAfter(LocalDate.now().plusYears(MAX_YEARS_AHEAD))) {
+            throw new BusinessRuleException("RN-13",
+                    "La fecha de entrada no puede superar " + MAX_YEARS_AHEAD + " años desde hoy.");
+        }
+        if (ChronoUnit.DAYS.between(checkIn, checkOut) > MAX_STAY_NIGHTS) {
+            throw new BusinessRuleException("RN-13", "Una reserva admite máximo " + MAX_STAY_NIGHTS + " noches.");
         }
 
         // Primera consulta de la transacción: toma el consecutivo con bloqueo (ver ReservationCodeGenerator).
