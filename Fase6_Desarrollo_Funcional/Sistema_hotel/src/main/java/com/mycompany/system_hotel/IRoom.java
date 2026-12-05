@@ -25,6 +25,8 @@ public interface IRoom {
 
     void setPricePerNight(BigDecimal newPrice);
 
+    void setCapacity(int newCapacity);
+
     /** Una habitación en mantenimiento no se puede reservar. */
     boolean isBookable();
 

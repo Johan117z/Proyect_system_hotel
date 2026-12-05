@@ -12,6 +12,9 @@ import java.util.List;
  */
 public class Reservation {
 
+    /** Total máximo de una factura: el de la columna invoices.total_amount DECIMAL(12,2). */
+    private static final BigDecimal MAX_INVOICE_TOTAL = new BigDecimal("9999999999.99");
+
     private final String reservationCode;   // Formato RES-AAAA-NNN (reservations.reservation_code)
     private final IGuest guest;
     private final IRoom room;
@@ -19,6 +22,10 @@ public class Reservation {
     private final LocalDate checkOutDate;
     private final List<AdditionalService> services = new ArrayList<>();
     private ReservationStatus status;
+    // Precio acordado: se copia de la habitación en el check-in (RN-11); null mientras no haya ingreso
+    private BigDecimal nightRate;
+    private BigDecimal extraServiceFee;
+    private BigDecimal lodgingPrice;
 
     public Reservation(String reservationCode, IGuest guest, IRoom room,
                        LocalDate checkInDate, LocalDate checkOutDate) {
@@ -60,6 +67,7 @@ public class Reservation {
     /**
      * RF-12 / RN-08: solo una reserva PENDING puede hacer check-in, y solo dentro de su periodo:
      * desde la fecha de entrada hasta la noche anterior a la salida (US-04: reserva para hoy).
+     * La tarifa y el cargo extra quedan fijados aquí: un cambio posterior no afecta esta estadía.
      */
     public void checkIn(LocalDate today) {
         if (status != ReservationStatus.PENDING) {
@@ -78,13 +86,22 @@ public class Reservation {
             throw new BusinessRuleException("RN-08",
                     "La habitación " + room.getNumber() + " no está disponible (" + room.getStatus() + ").");
         }
+        BigDecimal price = room.calculatePrice(getStayDays());
+        // Se reserva margen para el máximo de servicios, así la factura siempre se podrá emitir
+        if (price.add(Room.MAX_AMOUNT).compareTo(MAX_INVOICE_TOTAL) > 0) {
+            throw new BusinessRuleException("RN-11",
+                    "El valor del alojamiento supera el máximo que se puede facturar.");
+        }
+        nightRate = room.getPricePerNight();
+        extraServiceFee = room.getExtraServiceFee();
+        lodgingPrice = price;
         status = ReservationStatus.ACTIVE;
         room.changeStatus(RoomStatus.OCCUPIED);
     }
 
     /**
      * HU-13 / RN-10: ACTIVE -> COMPLETED y la habitación pasa a MAINTENANCE (Mantenimiento/Limpieza).
-     * Que la cuenta esté saldada (RN-09) lo verifica Hotel.checkOut antes de llamar este método.
+     * Que la cuenta esté saldada (RN-09) lo verifica ReservationService.checkOut antes de llamar este método.
      */
     public void checkOut() {
         if (status != ReservationStatus.ACTIVE) {
@@ -104,6 +121,10 @@ public class Reservation {
             throw new BusinessRuleException("RF-14",
                     "Solo se registran servicios durante la estadía (reserva activa). Estado actual: " + status + ".");
         }
+        if (getServicesTotal().add(service.getAmount()).compareTo(Room.MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("El total de servicios de una estadía no puede superar "
+                    + ConsoleUtils.formatCop(Room.MAX_AMOUNT) + ".");
+        }
         services.add(service);
     }
 
@@ -122,6 +143,21 @@ public class Reservation {
                     "Solo se pueden cancelar reservas pendientes. Estado actual: " + status + ".");
         }
         status = ReservationStatus.CANCELLED;
+    }
+
+    /** Tarifa por noche fijada en el check-in; null si la reserva no ha tenido ingreso. */
+    public BigDecimal getNightRate() {
+        return nightRate;
+    }
+
+    /** Cargo extra fijado en el check-in; null si la reserva no ha tenido ingreso. */
+    public BigDecimal getExtraServiceFee() {
+        return extraServiceFee;
+    }
+
+    /** Valor del alojamiento (noches × tarifa + cargo extra) fijado en el check-in; null sin ingreso. */
+    public BigDecimal getLodgingPrice() {
+        return lodgingPrice;
     }
 
     public String getReservationCode() {

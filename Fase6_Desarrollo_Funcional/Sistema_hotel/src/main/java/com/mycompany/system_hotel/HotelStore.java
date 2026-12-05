@@ -2,6 +2,7 @@ package com.mycompany.system_hotel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -90,7 +91,7 @@ public class HotelStore {
     }
 
     public Reservation findReservation(String reservationCode) {
-        String code = reservationCode == null ? "" : reservationCode.trim().toUpperCase();
+        String code = reservationCode == null ? "" : reservationCode.trim().toUpperCase(Locale.ROOT);
         return reservations.stream()
                 .filter(r -> r.getReservationCode().equals(code))
                 .findFirst()

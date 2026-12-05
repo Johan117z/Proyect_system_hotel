@@ -6,7 +6,7 @@
 --
 -- Las estadías en curso y las reservas próximas usan CURDATE(): la demo funciona el día que se cargue.
 -- Los códigos siguen la secuencia RES-AAAA-001..010; la API genera el siguiente (011).
--- Orden: reservas -> servicios -> facturas -> pagos, para respetar los triggers RN-09 y RN-12.
+-- Orden: reservas -> servicios -> facturas -> pagos -> check-out, para respetar los triggers RF-14, RN-09 y RN-12.
 -- =====================================================================
 USE system_hotel_db;
 
@@ -37,23 +37,24 @@ INSERT INTO rooms (room_number, type, capacity, price_per_night, extra_service_f
 -- ---------------------------------------------------------------------
 -- 3. Reservas (ids 3 a 10). Cada una cubre un caso de prueba.
 -- ---------------------------------------------------------------------
-INSERT INTO reservations (reservation_code, guest_id, room_id, check_in_date, check_out_date, status) VALUES
+INSERT INTO reservations (reservation_code, guest_id, room_id, check_in_date, check_out_date, status,
+                          night_rate, extra_service_fee) VALUES
 -- 3: estadía terminada, con servicios, pagada por transferencia
-('RES-2026-003',  4,  2, '2026-10-10', '2026-10-13', 'COMPLETED'),
+('RES-2026-003',  4,  2, '2026-10-10', '2026-10-13', 'ACTIVE', 200000.00, 0.00),   -- pasa a COMPLETED al final (ver sección 7)
 -- 4: estadía terminada, sin servicios, pagada en efectivo
-('RES-2026-004',  5,  5, '2026-11-02', '2026-11-04', 'COMPLETED'),
+('RES-2026-004',  5,  5, '2026-11-02', '2026-11-04', 'ACTIVE', 120000.00, 0.00),   -- pasa a COMPLETED al final (ver sección 7)
 -- 5: reserva cancelada (sus fechas quedan libres, RN-06)
-('RES-2026-005',  6,  6, '2026-12-20', '2026-12-24', 'CANCELLED'),
+('RES-2026-005',  6,  6, '2026-12-20', '2026-12-24', 'CANCELLED', NULL, NULL),
 -- 6: estadía en curso, con servicios y SIN factura -> emitir factura, pagar y hacer check-out
-('RES-2026-006',  3,  9, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 3 DAY, 'ACTIVE'),
+('RES-2026-006',  3,  9, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 3 DAY, 'ACTIVE', 420000.00, 70000.00),
 -- 7: estadía en curso, facturada pero SIN pagar -> el check-out falla (RN-09) y el huésped no se puede eliminar (RN-04)
-('RES-2026-007',  7,  7, CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 2 DAY, 'ACTIVE'),
+('RES-2026-007',  7,  7, CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 2 DAY, 'ACTIVE', 230000.00, 0.00),
 -- 8: reserva pendiente que empieza HOY -> check-in posible (RN-08)
-('RES-2026-008',  8,  6, CURDATE(),                  CURDATE() + INTERVAL 2 DAY, 'PENDING'),
+('RES-2026-008',  8,  6, CURDATE(),                  CURDATE() + INTERVAL 2 DAY, 'PENDING', NULL, NULL),
 -- 9: reserva futura en suite -> no se puede eliminar la habitación (RN-02) ni cambiar su tipo (RN-14)
-('RES-2026-009',  9,  8, CURDATE() + INTERVAL 10 DAY, CURDATE() + INTERVAL 14 DAY, 'PENDING'),
+('RES-2026-009',  9,  8, CURDATE() + INTERVAL 10 DAY, CURDATE() + INTERVAL 14 DAY, 'PENDING', NULL, NULL),
 -- 10: reserva futura -> sirve para probar el cruce de fechas (RN-05) y la cancelación
-('RES-2026-010', 10, 10, CURDATE() + INTERVAL 20 DAY, CURDATE() + INTERVAL 23 DAY, 'PENDING');
+('RES-2026-010', 10, 10, CURDATE() + INTERVAL 20 DAY, CURDATE() + INTERVAL 23 DAY, 'PENDING', NULL, NULL);
 
 -- El consecutivo de códigos continúa después de las reservas insertadas aquí (la API generará el 011)
 UPDATE code_sequences SET next_value = (SELECT COUNT(*) + 1 FROM reservations) WHERE name = 'reservation';
@@ -86,6 +87,11 @@ INSERT INTO invoices (reservation_id, stay_days, night_rate, extra_service_fee, 
 INSERT INTO payments (invoice_id, amount, method, paid_at) VALUES
 ((SELECT id FROM invoices WHERE reservation_id = 3), 715000.00, 'TRANSFER', '2026-10-13 10:35:00'),
 ((SELECT id FROM invoices WHERE reservation_id = 4), 240000.00, 'CASH',     '2026-11-04 11:05:00');
+
+-- ---------------------------------------------------------------------
+-- 7. Check-out de las estadías terminadas (solo posible con la factura pagada: RN-09)
+-- ---------------------------------------------------------------------
+UPDATE reservations SET status = 'COMPLETED' WHERE id IN (3, 4);
 
 -- ---------------------------------------------------------------------
 -- Verificación rápida

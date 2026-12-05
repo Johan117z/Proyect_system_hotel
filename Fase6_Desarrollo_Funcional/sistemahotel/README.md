@@ -103,10 +103,10 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 
 ## Flujo completo de una estadía
 
-1. `POST /api/reservations` crea la reserva → `PENDING`.
+1. `POST /api/reservations` crea la reserva → `PENDING`. La entrada admite hasta 2 años de anticipación y la estadía hasta 365 noches (RN-13).
 2. `PATCH /api/reservations/{code}/check-in` → la reserva pasa a `ACTIVE` y la habitación a `OCCUPIED`.
 3. `POST /api/reservations/{code}/services` registra los servicios adicionales (opcional).
-4. `POST /api/reservations/{code}/invoice` emite la factura, que queda inmutable.
+4. `POST /api/reservations/{code}/invoice` emite la factura, que queda inmutable. Cobra la tarifa y el cargo extra fijados en el check-in (RN-11).
 5. `POST /api/invoices/{id}/payment` con `{ "method": "CARD" }` registra el pago total.
 6. `PATCH /api/reservations/{code}/check-out` → la reserva pasa a `COMPLETED` y la habitación a `MAINTENANCE`.
 

@@ -273,9 +273,9 @@ RN-01 a RN-11 provienen de la Fase 1 y de la v1.0. RN-12 a RN-15 se agregaron en
 | **RN-08** | El check-in exige una reserva pendiente, dentro de su periodo, y una habitación Disponible; al realizarlo, la habitación pasa a Ocupada. |
 | **RN-09** | El check-out exige la cuenta saldada: factura emitida y pagada en su totalidad. |
 | **RN-10** | Después del check-out, la habitación queda en estado Mantenimiento/Limpieza. |
-| **RN-11** | Total de la factura = noches de la reserva × tarifa por noche + cargo extra de la habitación (solo Suite) + servicios adicionales. |
+| **RN-11** | Total de la factura = noches de la reserva × tarifa por noche + cargo extra de la habitación (solo Suite) + servicios adicionales. La tarifa y el cargo extra son los vigentes al hacer el check-in. |
 | **RN-12** | Una factura emitida es inmutable: no se modifica, no se anula ni se elimina, y no se agregan servicios a una estadía ya facturada. Cada estadía tiene como máximo una factura. |
-| **RN-13** | No se puede reservar con fecha de entrada anterior a hoy ni una habitación en mantenimiento. |
+| **RN-13** | No se puede reservar con fecha de entrada anterior a hoy o a más de 2 años, por más de 365 noches, ni una habitación en mantenimiento. |
 | **RN-14** | El tipo de una habitación solo puede cambiar si no tiene reservas pendientes ni activas. |
 | **RN-15** | El estado Ocupada solo lo asigna el check-in y solo lo libera el check-out; el cambio manual de estado se limita a Disponible ↔ Mantenimiento/Limpieza. |
 
@@ -299,7 +299,7 @@ RN-01 a RN-11 provienen de la Fase 1 y de la v1.0. RN-12 a RN-15 se agregaron en
 
 **[API]** además, la tabla `code_sequences` genera los códigos de reserva `RES-AAAA-NNN` de forma única y concurrente (RNF09).
 
-El modelo relacional (tablas `guests`, `rooms`, `reservations`, `additional_services`, `invoices` y `payments`, con restricciones `CHECK`, `UNIQUE`, claves foráneas y triggers para RN-09 y RN-12) está en `Fase4_Base_Datos/`.
+El modelo relacional (tablas `guests`, `rooms`, `reservations`, `additional_services`, `invoices` y `payments`, con restricciones `CHECK`, `UNIQUE`, claves foráneas y triggers para RN-05, RN-09, RN-11, RN-12 y RF-14) está en `Fase4_Base_Datos/`.
 
 ---
 
@@ -430,5 +430,6 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | 2.0 | Nuevas RN-12 a RN-15 (factura inmutable, no reservar en el pasado ni en mantenimiento, cambio de tipo, estado Ocupada). | Reglas implementadas en la base de datos y el código que no estaban escritas. |
 | 2.0 | RF-03 y RF-07: eliminación lógica. | Conservar el historial de reservas y facturas (claves foráneas con `RESTRICT`). |
 | 2.0 | RS-02 menciona el modelo relacional de la Fase 4; RS-03 admite comentarios y mensajes en español; RNF06 pasa de Java 8 a Java 17. | Reflejar lo construido en las Fases 4 y 6. |
+| 2.0 | RN-11 fija la tarifa y el cargo extra en el check-in; RN-13 limita la anticipación y la duración de las reservas (cambios posteriores al PDF v2.0). | Cobrar lo acordado y evitar fechas sin sentido. |
 | 2.0 | Anexo B corregido (la tabla de la v1.0 tenía filas desalineadas) y Anexo C con el estado de cada riesgo. | Trazabilidad verificable. |
 | 2.1 | Se añade la variante API REST (Spring Boot + MySQL) con sus propios RS-07 a RS-10, RNF08 a RNF10, interfaces 3.3.1 a 3.3.3, columna de endpoints en el Anexo B y riesgos R-01 cerrado/R-06 nuevo en el Anexo C. RNF06 distingue Java 17 (consola) y Java 25 (API). Los 14 RF, las 15 RN y los 28 CA no cambian. | Ampliar el alcance documentado sin romper lo ya aprobado en la v2.0. |

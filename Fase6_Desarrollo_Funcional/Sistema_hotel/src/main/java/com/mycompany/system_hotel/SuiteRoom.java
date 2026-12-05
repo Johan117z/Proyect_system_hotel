@@ -7,12 +7,23 @@ import java.math.BigDecimal;
  */
 public class SuiteRoom extends Room {
 
-    private final BigDecimal extraServiceFee;
+    private BigDecimal extraServiceFee;
 
     public SuiteRoom(int number, int capacity, BigDecimal pricePerNight, BigDecimal extraServiceFee) {
         super(number, capacity, pricePerNight);
+        setExtraServiceFee(extraServiceFee);
+    }
+
+    public final void setExtraServiceFee(BigDecimal extraServiceFee) {
         if (extraServiceFee == null || extraServiceFee.signum() < 0) {
             throw new IllegalArgumentException("El cargo extra de la suite no puede ser negativo.");
+        }
+        if (extraServiceFee.compareTo(MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("El cargo extra de la suite no puede superar "
+                    + ConsoleUtils.formatCop(MAX_AMOUNT) + ".");
+        }
+        if (hasExtraDecimals(extraServiceFee)) {
+            throw new IllegalArgumentException("El cargo extra de la suite admite máximo dos decimales.");
         }
         this.extraServiceFee = extraServiceFee;
     }

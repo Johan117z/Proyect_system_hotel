@@ -1,5 +1,7 @@
 package com.mycompany.system_hotel;
 
+import java.util.Locale;
+
 /**
  * Estado operativo de una habitación. Coincide con rooms.status en la BD.
  */
@@ -13,7 +15,7 @@ public enum RoomStatus {
             throw new IllegalArgumentException("El estado de la habitación es obligatorio.");
         }
         try {
-            return RoomStatus.valueOf(text.trim().toUpperCase());
+            return RoomStatus.valueOf(text.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Estado inválido. Use AVAILABLE, OCCUPIED o MAINTENANCE.");
         }

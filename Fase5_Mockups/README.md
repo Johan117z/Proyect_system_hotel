@@ -21,7 +21,7 @@ On the login screen, use the **quick access** buttons to enter as one of two dem
 
 | Role | What it can do |
 | :--- | :--- |
-| Administrator | Everything, including deleting rooms and guests, changing rates and room status, and resetting the demo data |
+| Administrator | Everything, including deleting rooms and guests, changing rates, Suite extra fees and room status, and resetting the demo data |
 | Receptionist | Rooms (edit, enable after cleaning), guests, reservations, check-in / check-out, services, invoices and payments |
 
 The login only demonstrates **role-based access control**. Credentials are stored in the page itself and are not secure. Risk **R-02 (no access control)** of the SRS stays open until authentication is implemented in the application.
@@ -46,6 +46,9 @@ The login only demonstrates **role-based access control**. Credentials are store
 | Rooms (RF-01) | Number 1–65535, type Sencilla / Doble / Suite, capacity, rate and extra fee (Suite only) |
 | Reservation code | `RES-YYYY-NNN` |
 | No overlap, no past dates, no rooms in maintenance (RN-05, RN-13) | Checked when creating a reservation and in the availability search |
+| Amount and date limits | Rates, fees and services up to $ 99.999.999,99; arrival at most 2 years ahead and 365 nights (RN-13). The room number cannot be edited |
+| Delete rooms and guests (RN-01, RN-03) | Logical delete: history is kept and the room number or document cannot be registered again |
+| Occupied status (RN-15) | Set only by check-in and released only by check-out |
 | Check-in (RN-08) | Pending reservation, within its period, room available |
 | Billing (RN-11, RN-12) | Reservation nights × rate + Suite fee + services; the invoice is issued during the stay, cannot be changed or voided, and no services can be added after it |
 | Check-out (RN-09, RN-10) | Only with the invoice paid; the room goes to *Mantenimiento/Limpieza* |

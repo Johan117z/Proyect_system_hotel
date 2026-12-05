@@ -1,6 +1,8 @@
 package com.mycompany.system_hotel;
 
+import java.io.Console;
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -14,7 +16,7 @@ import java.util.Scanner;
  */
 public final class ConsoleUtils {
 
-    private static final Scanner SCANNER = new Scanner(System.in);
+    private static final Scanner SCANNER = new Scanner(System.in, inputCharset());
     private static final DateTimeFormatter UI_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final Locale CO = Locale.forLanguageTag("es-CO");
@@ -22,10 +24,32 @@ public final class ConsoleUtils {
     private ConsoleUtils() {
     }
 
+    /**
+     * Codificación del teclado. En la consola de Windows (CP850) no coincide con la predeterminada
+     * de Java (UTF-8 desde JDK 18), y sin esto las tildes y la ñ se leen dañadas.
+     */
+    private static Charset inputCharset() {
+        String encoding = System.getProperty("stdin.encoding");   // JDK 25+
+        if (encoding != null && Charset.isSupported(encoding)) {
+            return Charset.forName(encoding);
+        }
+        Console console = System.console();
+        return console != null ? console.charset() : Charset.defaultCharset();
+    }
+
+    /** Si la entrada se cierra (Ctrl+Z, Ctrl+D o fin de un archivo), termina el programa sin error (RNF04). */
+    private static String readLine() {
+        if (!SCANNER.hasNextLine()) {
+            System.out.println("\nEntrada cerrada. Saliendo del sistema.");
+            System.exit(0);
+        }
+        return SCANNER.nextLine();
+    }
+
     public static String readText(String message) {
         while (true) {
             System.out.print(message);
-            String input = SCANNER.nextLine().trim();
+            String input = readLine().trim();
             if (!input.isEmpty()) {
                 return input;
             }
@@ -37,7 +61,7 @@ public final class ConsoleUtils {
         while (true) {
             System.out.print(message);
             try {
-                return Integer.parseInt(SCANNER.nextLine().trim());
+                return Integer.parseInt(readLine().trim());
             } catch (NumberFormatException e) {
                 System.out.println("  ! Ingrese un número entero válido.");
             }
@@ -51,7 +75,7 @@ public final class ConsoleUtils {
     public static BigDecimal readMoney(String message, boolean allowZero) {
         while (true) {
             System.out.print(message);
-            BigDecimal value = parseMoney(SCANNER.nextLine());
+            BigDecimal value = parseMoney(readLine());
             if (value == null) {
                 System.out.println("  ! Valor inválido. Ejemplos: 120000, 120.000 o 95500,50.");
             } else if (value.signum() > 0 || (allowZero && value.signum() == 0)) {
@@ -89,7 +113,7 @@ public final class ConsoleUtils {
     public static boolean confirm(String message) {
         while (true) {
             System.out.print(message + " (S/N): ");
-            String answer = SCANNER.nextLine().trim().toUpperCase();
+            String answer = readLine().trim().toUpperCase(Locale.ROOT);
             if (answer.equals("S") || answer.equals("SI") || answer.equals("SÍ")) {
                 return true;
             }
@@ -104,7 +128,7 @@ public final class ConsoleUtils {
         while (true) {
             System.out.print(message + " (dd/mm/aaaa): ");
             try {
-                return LocalDate.parse(SCANNER.nextLine().trim(), UI_DATE);
+                return LocalDate.parse(readLine().trim(), UI_DATE);
             } catch (DateTimeParseException e) {
                 System.out.println("  ! Fecha inválida. Use el formato dd/mm/aaaa.");
             }
