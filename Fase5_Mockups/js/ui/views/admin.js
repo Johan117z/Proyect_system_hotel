@@ -31,7 +31,7 @@ function viewUsers() {
     ui.rowActions(btn({ act: 'user.edit', id: u.id, label: 'Editar', icon: 'edit' }) + menu([u.activo === false ? { act: 'user.activate', id: u.id, label: 'Reactivar', icon: 'refresh' } : { act: 'user.deactivate', id: u.id, label: 'Desactivar', icon: 'power', danger: true, reason: A.userBlockReason(db, u.id) }], `Más acciones de ${u.user}`))] }));
   const matrix = Object.values(GC.PERMISSIONS).map(p => ({ cells: [esc(p.label), ...Object.keys(GC.ROLES).map(r => p.roles.includes(r) ? `<span class="yes">${ui.ico('check', 15)} Sí</span>` : `<span class="no">${ui.ico('x', 15)} No</span>`)] }));
   return `<div class="view-head"><p class="lead">${plural(db.users.length, 'usuario', 'usuarios')}</p><div class="toolbar">${btn({ act: 'user.new', label: 'Nuevo usuario', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
-    ${table({ label: 'Usuarios', cols: [{ h: 'Nombre' }, { h: 'Usuario' }, { h: 'Rol' }, { h: 'Estado' }, { h: '', actions: true }], rows })}
+    ${table({ label: 'Usuarios', cols: [{ h: 'Nombre' }, { h: 'Usuario', tab: false }, { h: 'Rol' }, { h: 'Estado' }, { h: '', actions: true }], rows })}
     <h2 class="section-title">Matriz de permisos</h2>
     ${table({ label: 'Matriz de permisos por rol', cols: [{ h: 'Acción' }, ...Object.values(GC.ROLES).map(r => ({ h: r }))], rows: matrix })}`;
 }

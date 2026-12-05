@@ -16,7 +16,7 @@ function guestForm(id) {
     ${field({ label: 'Tipo de documento *', control: select('tipoDoc', s.tiposDocumento.map(t => [t, t]), g ? g.tipoDoc : s.tiposDocumento[0], g ? 'disabled' : '') })}
     ${field({ label: 'Número de documento *', control: input('documento', g && g.documento, `maxlength="20" autocomplete="off" ${g ? 'readonly' : ''}`) })}
     ${field({ label: 'Nacionalidad *', control: input('nacionalidad', g ? g.nacionalidad : 'Colombiana', 'list="nacList" maxlength="40"') + `<datalist id="nacList">${NACIONALIDADES.map(n => `<option value="${n}">`).join('')}</datalist>` })}
-    ${field({ label: 'Teléfono *', control: input('telefono', g && g.telefono, 'inputmode="tel" maxlength="16"') })}
+    ${field({ label: 'Teléfono *', control: input('telefono', g && g.telefono, 'type="tel" inputmode="tel" maxlength="16"') })}
     ${field({ label: 'Correo electrónico *', control: input('email', g && g.email, 'type="email" maxlength="80"'), span: true })}
     ${check({ name: 'extranjero', label: 'Es extranjero', checked: g && g.extranjero, span: true })}
     <div class="notice warn span2" id="migraNotice" hidden>${ui.ico('info', 16)}<span>${esc(s.textos.avisoExtranjero)}<br>${ui.pending()}</span></div>
@@ -54,11 +54,11 @@ function results() {
         { act: 'guest.deactivate', id: g.id, label: 'Desactivar', icon: 'power', reason: G.deactivateBlockReason(db, g.id) }, del], `Más acciones de ${G.fullName(g)}`);
     return { cls: g.activo === false ? 'inactive' : '', cells: [
       `<strong>${esc(G.fullName(g))}</strong><div class="chips">${g.extranjero ? badge('Extranjero') : ''}${g.activo === false ? badge('Desactivado') : ''}</div>`,
-      `${esc(g.tipoDoc)} ${esc(g.documento)}`, esc(g.nacionalidad), `${esc(g.telefono)}<div class="small">${esc(g.email)}</div>`,
+      `${esc(g.tipoDoc)} ${esc(g.documento)}`, esc(g.nacionalidad), ui.isCompact() ? ui.contactLinks(g) : `${esc(g.telefono)}<div class="small">${esc(g.email)}</div>`,
       g.consentimiento ? fmtDate(g.consentimiento.fecha) : '<span class="small">Sin registro</span>', ui.rowActions(acts)] };
   });
   return `<p class="small" role="status">${plural(list.length, 'huésped encontrado', 'huéspedes encontrados')}</p>` +
-    ui.table({ label: 'Huéspedes', cols: [{ h: 'Huésped' }, { h: 'Documento' }, { h: 'Nacionalidad' }, { h: 'Contacto' }, { h: 'Consentimiento' }, { h: '', actions: true }], rows, empty: ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados' }) + page.nav;
+    ui.table({ label: 'Huéspedes', cols: [{ h: 'Huésped' }, { h: 'Documento' }, { h: 'Nacionalidad', tab: false }, { h: 'Contacto' }, { h: 'Consentimiento' }, { h: '', actions: true }], rows, empty: ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados' }) + page.nav;
 }
 
 function render() {

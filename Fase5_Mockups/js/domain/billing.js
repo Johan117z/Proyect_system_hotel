@@ -91,6 +91,25 @@ function pay(reservaId, data) {
   });
 }
 
+/* Pago dividido fuera del check-out: varios métodos en una sola operación; si uno falla no se registra ninguno.
+   data: { pagos: [{ metodo, monto }], fecha } */
+function paySplit(reservaId, data) {
+  return command('billing.operate', db => {
+    find(db, 'reservations', reservaId, 'La reserva');
+    const pagos = (data.pagos || []).map(p => ({ metodo: p.metodo, monto: round2(p.monto) }));
+    assert(pagos.length > 0, 'Elija el método de pago', 'metodo');
+    assert(new Set(pagos.map(p => p.metodo)).size === pagos.length, 'No repita el método de pago', 'pagos');
+    pagos.forEach(p => assert(p.monto > 0, `Escriba un valor mayor que cero${p.metodo ? ` para ${p.metodo}` : ''}`, 'pagos'));
+    const tipo = stayOfReservation(db, reservaId) ? 'Abono' : 'Anticipo';
+    // Cada pago se valida contra el saldo que dejan los anteriores
+    pagos.forEach(p => {
+      GC.rules.throwFirst(validatePayment(db, reservaId, { metodo: p.metodo, monto: p.monto, fecha: data.fecha }));
+      addPayment(db, reservaId, p.metodo, p.monto, data.fecha, tipo);
+    });
+    return pagos;
+  });
+}
+
 /* ================= ÚNICO CÁLCULO DE DINERO =================
    Panel, Facturación y Reportes usan estas funciones. Siempre se cumple:
      facturado − recaudado en facturas = saldo de facturas
@@ -128,5 +147,5 @@ function shift(db) {
   };
 }
 
-GC.billing = { allocation, status, createInvoice, issue, voidInvoice, outstanding, addPayment, validatePayment, pay, invoiceTotals, unapplied, summary, totals, visibleInvoices, shift, stayOfReservation };
+GC.billing = { allocation, status, createInvoice, issue, voidInvoice, outstanding, addPayment, validatePayment, pay, paySplit, invoiceTotals, unapplied, summary, totals, visibleInvoices, shift, stayOfReservation };
 })(typeof window !== 'undefined' ? window : globalThis);

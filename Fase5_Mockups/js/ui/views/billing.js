@@ -81,7 +81,7 @@ function render() {
   });
   return `${cards}
     <div class="view-head"><p class="lead">${plural(list.length, 'factura', 'facturas')}${admin ? '' : ' emitidas por usted'}</p><div class="toolbar">${ui.filter('invFilter', [['Todas', 'Todos los estados'], ...['Emitida', 'Pagada parcial', 'Pagada', 'Anulada'].map(s => [s, s])], 'Filtrar facturas por estado')}</div></div>
-    ${table({ label: 'Facturas', cls: 'dense', cols: [{ h: 'Factura' }, { h: 'Huésped' }, { h: 'Total', num: true }, { h: 'Pagado', num: true }, { h: 'Saldo', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows, empty: admin ? 'No hay facturas' : 'Usted no ha emitido facturas', emptyHint: 'Las facturas se emiten desde la cuenta de cada estadía.' })}${page.nav}`;
+    ${table({ label: 'Facturas', cls: 'dense', cols: [{ h: 'Factura' }, { h: 'Huésped' }, { h: 'Total', num: true }, { h: 'Pagado', num: true, tab: false }, { h: 'Saldo', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows, empty: admin ? 'No hay facturas' : 'Usted no ha emitido facturas', emptyHint: 'Las facturas se emiten desde la cuenta de cada estadía.' })}${page.nav}`;
 }
 
 ui.invoiceHTML = invoiceHTML;

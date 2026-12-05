@@ -30,7 +30,7 @@ function results() {
   });
   const n = GC.util.diffDays(a.entrada, a.salida);
   return `<p class="small" role="status">${plural(free, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(a.entrada)} al ${fmtDate(a.salida)} (${plural(n, 'noche', 'noches')}). La habitación queda libre el día de salida.</p>` +
-    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy' }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' }) + page.nav;
+    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy', tab: false }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' }) + page.nav;
 }
 
 function render() {
@@ -38,7 +38,7 @@ function render() {
   return `<form id="availForm" class="panel filters" novalidate>
       ${field({ label: 'Fecha de entrada', control: dateInput('entrada', a.entrada) })}
       ${field({ label: 'Fecha de salida', control: dateInput('salida', a.salida) })}
-      ${field({ label: 'Huéspedes', control: input('huespedes', a.huespedes, `type="number" min="1" max="${db.settings.capacidad.capacidadMaxima}" placeholder="Cualquiera"`) })}
+      ${field({ label: 'Huéspedes', control: input('huespedes', a.huespedes, `type="number" inputmode="numeric" min="1" max="${db.settings.capacidad.capacidadMaxima}" placeholder="Cualquiera"`) })}
       ${field({ label: 'Tipo', control: select('tipo', [['', 'Todos los tipos'], ...db.settings.tiposHabitacion.map(t => [t.nombre, t.nombre])], a.tipo) })}
       <button class="btn btn-primary" type="submit">${ui.ico('search', 15)}<span>Consultar</span></button>
     </form><div id="availResults">${results()}</div>`;

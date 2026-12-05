@@ -7,10 +7,86 @@
 @media screen and (max-width:1023.98px){
   :root{--touch:44px}
   .search-btn kbd{display:none}
+
+  /* ---------- B3. Motivos escritos y definiciones al tocar ---------- */
+  .locked{display:flex;flex-direction:column;gap:var(--s1);min-width:0;max-width:100%}
+  .why{display:block;font-size:.75rem;line-height:1.35;font-weight:500;color:var(--text-2);white-space:normal;text-align:center}
+  .help{width:44px;height:44px;margin:-10px}
+  .help::after{content:none}
+  .tooltip{pointer-events:auto;font-size:.875rem}
+
+  /* ---------- B4. Entradas: 16 px para evitar el zoom automático de iOS ---------- */
+  input,select,textarea{font-size:1rem!important}
+  input[type=checkbox],input[type=radio]{width:22px;height:22px}
+  .radio{min-height:var(--touch)}
+  .seg-label{margin-bottom:6px;font-weight:500;font-size:.8125rem;color:var(--text-2)}
+  .segmented{display:flex}
+  .segmented button{flex:1 1 auto;justify-content:center}
+
+  /* ---------- B5. Contacto ---------- */
+  .m-contact{display:flex;flex-wrap:wrap;gap:var(--s2);min-width:0}
+  .m-contact .btn{flex:1 1 9rem;justify-content:flex-start;min-width:0;min-height:52px;padding-block:var(--s1);white-space:normal;text-align:left}
+  .m-contact .btn span{min-width:0}
+  .m-contact b,.m-contact small{display:block;line-height:1.3}
+  .m-contact small{font-weight:500;color:var(--text-2);overflow-wrap:anywhere}
 }
+
+/* ================= Tablet: tablas con menos columnas ================= */
+@media screen and (min-width:600px) and (max-width:1023.98px){
+  .table-wrap{container-type:normal}
+  .table .tab-hide{display:none}
+  .table th,.table td{padding:var(--s3) var(--s2);overflow-wrap:break-word}
+  .table thead th{letter-spacing:0}
+  .table td.num{white-space:normal}
+  .table td.actions .row-actions{flex-wrap:wrap}
+  .table .m-contact{flex-direction:column}
 
 /* ================= Móvil ================= */
 @media screen and (max-width:599.98px){
+  /* ---------- B1. Tarjetas ---------- */
+  .cash .amt{white-space:nowrap}
+  .cash .cur{font-size:max(.6875rem,.65em);font-weight:600;color:var(--text-2)}
+  .m-list{display:flex;flex-direction:column;gap:var(--s3);list-style:none;margin:0 0 var(--s4);padding:0}
+  .m-card{display:flex;flex-direction:column;gap:var(--s2);min-width:0;padding:var(--s3);background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow)}
+  .m-card.inactive .m-title h3{color:var(--text-3)}
+  .m-head{display:flex;align-items:flex-start;gap:var(--s3);min-width:0}
+  .m-head .avatar{display:grid;flex:none}
+  .m-title{flex:1;min-width:0}
+  .m-title h3{font-size:1.0625rem;overflow-wrap:anywhere}
+  .m-title .small{overflow-wrap:anywhere}
+  .m-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr));gap:var(--s2) var(--s3);margin:0}
+  .m-facts.wide{grid-template-columns:minmax(0,1fr)}
+  .m-facts div{min-width:0}
+  .m-facts dt{font-size:.6875rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3)}
+  .m-facts dd{margin:0;overflow-wrap:anywhere}
+  .m-note{display:flex;gap:var(--s2);align-items:flex-start;padding:var(--s2) var(--s3);border-radius:var(--r1);background:var(--mantenimiento-bg);color:var(--mantenimiento);font-size:.8125rem}
+  .m-note span{min-width:0;overflow-wrap:anywhere}
+  .m-note.info{background:var(--tint);color:var(--ink-strong)}
+  .m-note.error{background:var(--peligro-bg);color:var(--peligro)}
+  .m-note .ic{margin-top:2px}
+  .m-details summary{font-size:.8125rem}
+  .m-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--s2)}
+  .m-actions>.btn,.m-actions>.locked{flex:1 1 7rem}
+  .m-actions>.btn,.m-actions .locked>.btn{white-space:normal;min-height:48px}
+  .m-actions .locked>.btn{width:100%}
+  .m-actions>.btn-more{flex:0 0 48px;width:48px}
+
+  /* ---------- B2. Filtros ---------- */
+  .m-bar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
+  .m-search{flex:1 1 11rem;min-width:0}
+  .m-search>span:first-child{display:block;margin-bottom:4px;font-size:.8125rem;font-weight:500;color:var(--text-2)}
+  .m-search-box{display:block;position:relative}
+  .m-search-box .ic{position:absolute;left:var(--s3);top:50%;margin-top:-9px;color:var(--text-3)}
+  .m-search input[type=search]{padding-left:40px}
+  .m-filter-btn{flex:0 0 auto}
+  .m-chips{display:flex;gap:var(--s2);overflow-x:auto;overscroll-behavior-x:contain;margin:0 calc(var(--s3) * -1) var(--s3);padding:4px var(--s3);scrollbar-width:none}
+  .m-chips::-webkit-scrollbar{display:none}
+  .m-chip{display:inline-flex;flex:none;align-items:center;gap:6px;min-height:44px;padding:0 var(--s4);border:1px solid var(--control-border);border-radius:999px;background:var(--surface);font-weight:600;font-size:.8125rem;white-space:nowrap;cursor:pointer}
+  .m-chip[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+  .m-chip em{font-style:normal;font-size:.75rem;opacity:.85}
+  .m-filter-form{display:flex;flex-direction:column;gap:var(--s3)}
+  .due-line{margin-bottom:var(--s3)}
+
   /* ---------- A1. Barra inferior ---------- */
   .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:60;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--navy-950);border-top:1px solid var(--sidebar-edge)}
   .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;min-width:0;padding:6px 1px;border:0;background:transparent;color:var(--on-navy-2);cursor:pointer}

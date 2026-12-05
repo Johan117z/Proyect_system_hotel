@@ -21,7 +21,7 @@ function newGuestHTML(db) {
   return `<fieldset id="newGuest" class="policy new-guest" data-own-validation data-defer-validation hidden><legend>Nuevo huésped</legend><div class="form-grid">
     ${text('nombre', 'Nombres *', 'maxlength="60" autocomplete="off"')}${text('apellido', 'Apellidos *', 'maxlength="60" autocomplete="off"')}
     ${field({ label: 'Tipo de documento *', control: select('ng_tipoDoc', s.tiposDocumento.map(t => [t, t]), s.tiposDocumento[0]) })}${text('documento', 'Número de documento *', 'maxlength="20" autocomplete="off"')}
-    ${text('nacionalidad', 'Nacionalidad *', 'list="ngNac" maxlength="40"')}<datalist id="ngNac">${ui.NACIONALIDADES.map(n => `<option value="${n}">`).join('')}</datalist>${text('telefono', 'Teléfono *', 'inputmode="tel" maxlength="16"')}
+    ${text('nacionalidad', 'Nacionalidad *', 'list="ngNac" maxlength="40"')}<datalist id="ngNac">${ui.NACIONALIDADES.map(n => `<option value="${n}">`).join('')}</datalist>${text('telefono', 'Teléfono *', 'type="tel" inputmode="tel" maxlength="16"')}
     ${text('email', 'Correo electrónico *', 'type="email" maxlength="80"', true)}
     ${ui.check({ name: 'ng_extranjero', label: 'Es extranjero', span: true })}
     <div class="notice warn span2" id="ngMigra" hidden>${ui.ico('info', 16)}<span>${esc(s.textos.avisoExtranjero)}<br>${ui.pending()}</span></div>
@@ -88,7 +88,7 @@ function reservationForm(opts) {
     <div class="span2">${field({ label: 'Habitación *', control: pick('habitacionId', hItems, r ? r.habitacionId : o.habitacionId) })}</div>
     ${field({ label: 'Fecha de entrada *', control: dateInput('entrada', entrada) })}
     ${field({ label: 'Fecha de salida *', control: dateInput('salida', salida) })}
-    ${field({ label: 'Número de huéspedes *', control: input('numHuespedes', r ? r.numHuespedes : o.huespedes || 1, `type="number" min="1" max="${db.settings.capacidad.capacidadMaxima}"`) })}
+    ${field({ label: 'Número de huéspedes *', control: input('numHuespedes', r ? r.numHuespedes : o.huespedes || 1, `type="number" inputmode="numeric" min="1" max="${db.settings.capacidad.capacidadMaxima}"`) })}
     ${field({ label: 'Acompañantes (uno por línea)', control: `<textarea name="acompanantes" rows="2">${esc(r ? r.acompanantes.join('\n') : '')}</textarea>`, hint: 'Nombre y documento de quienes acompañan al titular.' })}
     <div class="span2">${field({ label: 'Observaciones', control: `<textarea name="observaciones" rows="2" maxlength="300">${esc(r ? r.observaciones : '')}</textarea>` })}</div>
     ${r ? '' : field({ label: 'Anticipo (opcional, COP)', control: ui.moneyInput('anticipo', '') }) + field({ label: 'Método del anticipo', control: select('metodoAnticipo', [['', 'Sin anticipo'], ...GC.config.METODOS_PAGO.map(m => [m, m])], '') })}
@@ -108,6 +108,7 @@ function reservationForm(opts) {
         ui.$('#resQuote').innerHTML = room && a && b && b > a ? quoteHTML(V.quote(db, room, a, b)) : '<p class="muted">Elija habitación y fechas para ver el total estimado.</p>';
       };
       f.addEventListener('input', upd); f.addEventListener('change', upd); upd();
+      if (f.metodoAnticipo) ui.segmentSelect(f.metodoAnticipo);
       bindNewGuest(f, gItems);
     },
     onSave: f => ui.submit(() => V.save(data(f), o.id), x => `Reserva ${V.code(x)} ${o.id ? 'actualizada' : 'creada'}`)
@@ -169,7 +170,7 @@ function render() {
     <select data-state="resFilter" aria-label="Filtrar reservas por estado">${ui.options([['Todas', 'Todos los estados'], ...V.STATES.map(s => [s, s])], f)}</select>
     ${btn({ act: 'res.new', label: 'Nueva reserva', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
     <div class="quick-bar">${quick}</div>
-    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Reserva' }, { h: 'Hab.' }, { h: 'Fechas' }, { h: 'Noches', num: true }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: page.items.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}${page.nav}`;
+    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Reserva' }, { h: 'Hab.' }, { h: 'Fechas' }, { h: 'Noches', num: true, tab: false }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: page.items.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}${page.nav}`;
 }
 
 Object.assign(ui, { reservationForm, reservationDetail: detail, quoteHTML });

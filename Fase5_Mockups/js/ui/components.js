@@ -33,7 +33,9 @@ const attrs = (act, id, why, tip) => `data-act="${act}"${id != null ? ` data-id=
 function btn(o) {
   const why = lockReason(o.act, o.reason), locked = why && ui.actions[o.act] && ui.actions[o.act].perm && !GC.auth.can(ui.actions[o.act].perm);
   const icon = locked ? 'lock' : o.icon;
-  return `<button type="button" class="btn ${o.size === 'md' ? '' : 'btn-sm'} btn-${o.variant || 'ghost'}${why ? ' is-locked' : ''}" ${attrs(o.act, o.id, why, o.tip)}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${icon ? ico(icon, 15) : ''}${o.label ? `<span>${esc(o.label)}</span>` : ''}</button>`;
+  const html = `<button type="button" class="btn ${o.size === 'md' ? '' : 'btn-sm'} btn-${o.variant || 'ghost'}${why ? ' is-locked' : ''}" ${attrs(o.act, o.id, why, o.tip)}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${icon ? ico(icon, 15) : ''}${o.label ? `<span>${esc(o.label)}</span>` : ''}</button>`;
+  // Sin cursor no hay tooltip: en móvil y tablet el motivo del bloqueo va escrito bajo el botón
+  return why && isCompact() ? `<span class="locked">${html}<small class="why">${esc(why)}</small></span>` : html;
 }
 
 const menus = new Map();
@@ -91,8 +93,9 @@ window.addEventListener('scroll', () => closeMenu(), true);
 
 /* ---------- Tabla semántica: el encabezado numérico se alinea igual que sus celdas ---------- */
 function table(o) {
-  const head = o.cols.map(c => `<th scope="col" class="${c.num ? 'num' : ''}">${c.h ? esc(c.h) : '<span class="sr-only">Acciones</span>'}</th>`).join('');
-  const body = o.rows.map(r => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${r.cells.map((cell, i) => `<td class="${o.cols[i].num ? 'num' : ''}${o.cols[i].actions ? ' actions' : ''}" data-label="${esc(o.cols[i].h || '')}">${cell}</td>`).join('')}</tr>`).join('');
+  const cls = c => [c.num ? 'num' : '', c.actions ? 'actions' : '', c.tab === false ? 'tab-hide' : ''].filter(Boolean).join(' ');   // tab:false = se oculta en tablet
+  const head = o.cols.map(c => `<th scope="col" class="${cls(c)}">${c.h ? esc(c.h) : '<span class="sr-only">Acciones</span>'}</th>`).join('');
+  const body = o.rows.map(r => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${r.cells.map((cell, i) => `<td class="${cls(o.cols[i])}" data-label="${esc(o.cols[i].h || '')}">${cell}</td>`).join('')}</tr>`).join('');
   return `<div class="table-wrap" tabindex="0" role="region" aria-label="${esc(o.label)}"><table class="table${o.cls ? ' ' + o.cls : ''}"><caption class="sr-only">${esc(o.label)}</caption><thead><tr>${head}</tr></thead>
     <tbody>${body || `<tr><td colspan="${o.cols.length}" class="empty">${empty(o.empty || 'No hay registros', o.emptyHint)}</td></tr>`}</tbody></table></div>`;
 }
@@ -108,6 +111,8 @@ let tipFor = null;
 function hideTip() { const t = $('#tooltip'); if (t) t.remove(); if (tipFor) tipFor.removeAttribute('aria-describedby'); tipFor = null; }
 function showTip(el) {
   hideTip();
+  // En pantallas táctiles no hay tooltips al pasar: solo la definición «i», que se abre al tocarla
+  if (isCompact() && !el.classList.contains('help')) return;
   const t = document.createElement('div');
   t.id = 'tooltip'; t.className = 'tooltip'; t.setAttribute('role', 'tooltip'); t.textContent = el.dataset.tip;
   document.body.appendChild(t);
@@ -120,6 +125,11 @@ function showTip(el) {
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== tipFor) showTip(el); }));
 ['mouseout', 'focusout'].forEach(ev => document.addEventListener(ev, e => { if (tipFor && (!e.relatedTarget || !tipFor.contains(e.relatedTarget))) hideTip(); }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+document.addEventListener('click', e => {
+  if (!isCompact()) return;
+  const el = e.target.closest && e.target.closest('.help');
+  if (el) { if (tipFor !== el) showTip(el); } else hideTip();
+});
 window.addEventListener('scroll', hideTip, true);
 
 /* ---------- Toasts ---------- */

@@ -116,7 +116,7 @@ function render() {
       ${ui.filter('roomState', [['', 'Todos los estados'], ...['Disponible', 'Ocupada', 'Limpieza', 'Mantenimiento'].map(x => [x, x])], 'Filtrar por estado')}
       <label class="inline-check"><input type="checkbox" data-state="showInactiveRooms"${s.showInactiveRooms ? ' checked' : ''}> Ver desactivadas</label>
       ${btn({ act: 'room.new', label: 'Nueva habitación', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
-    ${table({ label: 'Habitaciones', cols: [{ h: 'Habitación' }, { h: 'Tipo' }, { h: 'Tarifa por noche', num: true }, { h: 'Cargo extra', num: true }, { h: 'Estado hoy' }, { h: '', actions: true }], rows, empty: 'No hay habitaciones para estos filtros' })}${page.nav}`;
+    ${table({ label: 'Habitaciones', cols: [{ h: 'Habitación' }, { h: 'Tipo' }, { h: 'Tarifa por noche', num: true }, { h: 'Cargo extra', num: true, tab: false }, { h: 'Estado hoy' }, { h: '', actions: true }], rows, empty: 'No hay habitaciones para estos filtros' })}${page.nav}`;
 }
 
 ui.views.habitaciones = { title: 'Habitaciones', section: 'Operación', icon: 'bed', render };

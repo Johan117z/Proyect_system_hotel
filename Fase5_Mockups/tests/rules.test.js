@@ -492,3 +492,25 @@ test('reservas: filtros rápidos Hoy, Próximas y Vencidas', () => {
   assert.deepEqual(ids('vencidas'), []);
   assert.equal(ids('').length, 2);
 });
+
+test('móvil: el pago dividido fuera del check-out es atómico y no supera el saldo', () => {
+  const t = setup();
+  const r = t.book(1, 1, 0, 2); // 240.000
+  const pay = pagos => t.GC.billing.paySplit(r.id, { pagos, fecha: t.d(0) });
+  rejects(assert, () => pay([]), /método de pago/);
+  rejects(assert, () => pay([{ metodo: 'Efectivo', monto: 100000 }, { metodo: 'Efectivo', monto: 1000 }]), /No repita/);
+  rejects(assert, () => pay([{ metodo: 'Efectivo', monto: 100000 }, { metodo: 'Tarjeta', monto: 0 }]), /mayor que cero/);
+  rejects(assert, () => pay([{ metodo: 'Efectivo', monto: 200000 }, { metodo: 'Tarjeta', monto: 50000 }]), /superar el saldo/);
+  assert.equal(t.db().payments.length, 0, 'si un pago falla no se registra ninguno');
+  pay([{ metodo: 'Efectivo', monto: 100000 }, { metodo: 'Tarjeta', monto: 140000 }]);
+  assert.equal(t.db().payments.length, 2);
+  assert.equal(t.GC.billing.outstanding(t.db(), r.id), 0);
+});
+
+test('móvil: los enlaces para llamar y escribir se arman con datos limpios', () => {
+  const { telHref, mailHref } = setup().GC.util;
+  assert.equal(telHref('+57 (300) 000-0000'), 'tel:+573000000000');
+  assert.equal(telHref('3000000000'), 'tel:3000000000');
+  assert.equal(mailHref('a@example.com'), 'mailto:a@example.com');
+  assert.equal(mailHref('a@example.com?bcc=x@example.com&s=1'), 'mailto:a@example.com%3Fbcc=x@example.com%26s=1');
+});

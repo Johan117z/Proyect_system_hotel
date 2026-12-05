@@ -50,11 +50,15 @@ const moneyText = n => n === '' || n == null ? '' : formatTyped(String(round2(n)
 const parseMoney = text => { const t = formatTyped(text); return t === '' ? '' : Number(t.replace(/\./g, '').replace(',', '.')); };
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
+// Enlaces de contacto: el teléfono conserva solo dígitos y el «+» inicial
+const telHref = t => `tel:${String(t || '').replace(/(?!^\+)\D/g, '')}`;
+const mailHref = m => `mailto:${encodeURI(String(m || '').trim()).replace(/\?/g, '%3F').replace(/&/g, '%26')}`;
+
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const byNumber = (a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true });
 
 GC.clock = clock;
-GC.util = { pad, toISO, addDays, addYears, diffDays, dateRange, parseDate, fmtDate, fmtDateTime, round2, sum, money, formatTyped, moneyText, parseMoney, plural, norm, esc, clone, byNumber };
+GC.util = { pad, toISO, addDays, addYears, diffDays, dateRange, parseDate, fmtDate, fmtDateTime, round2, sum, money, formatTyped, moneyText, parseMoney, plural, norm, esc, clone, byNumber, telHref, mailHref };
 })(typeof window !== 'undefined' ? window : globalThis);

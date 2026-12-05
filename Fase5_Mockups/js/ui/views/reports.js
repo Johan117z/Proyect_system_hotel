@@ -41,7 +41,7 @@ function results() {
       ${card('key', 'Anticipos sin facturar', r.anticipos, 'situación a hoy', 'Anticipos y abonos aún no aplicados a ninguna factura vigente.')}
     </div>
     ${ui.methodBar(r.porMetodo)}
-    ${ui.table({ label: 'Ocupación e ingresos por día', cls: 'dense', cols: [{ h: 'Fecha' }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true }, { h: 'Saldo', num: true }, { h: 'Pagos recibidos', num: true }], rows: page.items })}${page.nav}`;
+    ${ui.table({ label: 'Ocupación e ingresos por día', cls: 'dense', cols: [{ h: 'Fecha' }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true, tab: false }, { h: 'Saldo', num: true }, { h: 'Pagos recibidos', num: true }], rows: page.items })}${page.nav}`;
 }
 
 function render() {

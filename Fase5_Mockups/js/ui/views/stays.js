@@ -68,7 +68,7 @@ function serviceForm(stayId) {
     body: `<div class="form-grid">
       <div class="span2">${field({ label: 'Servicio del catálogo', control: select('catalogo', [['', 'Otro (escribir)'], ...cat.map(c => [c.id, `${c.nombre} · ${money(c.precio)}`])], '') })}</div>
       <div class="span2">${field({ label: 'Concepto *', control: input('concepto', '', 'maxlength="80"') })}</div>
-      ${field({ label: 'Cantidad *', control: input('cantidad', 1, 'type="number" min="1" max="999"') })}
+      ${field({ label: 'Cantidad *', control: input('cantidad', 1, 'type="number" inputmode="numeric" min="1" max="999"') })}
       ${field({ label: 'Valor unitario (COP) *', control: ui.moneyInput('valorUnit', '') })}
       ${field({ label: 'Fecha del consumo *', control: dateInput('fecha', GC.clock.today()) })}
     </div><div class="quote" id="svcTotal" aria-live="polite"></div>
@@ -84,7 +84,18 @@ function serviceForm(stayId) {
   });
 }
 
+// En el teléfono el método se elige con botones y el pago puede dividirse
+function paymentSheet(reservaId, title) {
+  const max = GC.billing.outstanding(GC.repo.db, reservaId), split = splitPayment(max, true, true);
+  ui.openModal({
+    title: title || 'Registrar pago', saveLabel: 'Registrar',
+    body: `<p class="due-line">Saldo de la cuenta: <b>${ui.cash(max)}</b></p>${split.html('Método y valor *')}<div class="form-grid">${field({ label: 'Fecha *', control: dateInput('fecha', GC.clock.today()) })}</div>`,
+    onOpen: f => split.bind(f),
+    onSave: f => ui.submit(() => GC.billing.paySplit(reservaId, { pagos: split.read(f), fecha: f.fecha.value }), 'Pago registrado')
+  });
+}
 function paymentForm(reservaId, title) {
+  if (ui.isCompact()) return paymentSheet(reservaId, title);
   const db = GC.repo.db, max = GC.billing.outstanding(db, reservaId);
   const data = f => ({ metodo: f.metodo.value, monto: ui.amount(f.monto), fecha: f.fecha.value });
   ui.openModal({
@@ -100,19 +111,19 @@ function paymentForm(reservaId, title) {
 }
 
 /* Selector de método como botones de segmento; al marcar varios, el pago se divide */
-function splitPayment(total, optional) {
+function splitPayment(total, optional, partial) {
   const M = GC.config.METODOS_PAGO;
   const on = form => M.map((m, i) => i).filter(i => form.querySelector(`[data-method="${i}"]`).getAttribute('aria-pressed') === 'true');
   const amountOf = (form, i) => form.elements[`pago_${i}`];
   const html = label => `<fieldset class="pay-split"><legend>${label}</legend>
     <div class="segmented" role="group" aria-label="Método de pago">${M.map((m, i) => `<button type="button" data-method="${i}" aria-pressed="false">${ui.ico('check', 14)}<span>${esc(m)}</span></button>`).join('')}</div>
-    <p class="small">${optional ? 'Si no elige un método, el saldo queda por cobrar. ' : ''}Puede marcar varios para dividir el pago.</p>
+    <p class="small">${partial ? 'Puede registrar un valor menor al saldo. ' : optional ? 'Si no elige un método, el saldo queda por cobrar. ' : ''}Puede marcar varios para dividir el pago.</p>
     <div class="split-rows">${M.map((m, i) => `<div data-row="${i}" hidden>${ui.field({ label: `Valor con ${m} (COP)`, control: ui.moneyInput(`pago_${i}`, '') })}</div>`).join('')}</div>
     <p class="split-left" role="status" aria-live="polite"></p></fieldset>`;
   function status(form) {
     const sel = on(form), left = round2(total - sel.reduce((a, i) => a + (Number(ui.amount(amountOf(form, i))) || 0), 0));
     const out = form.querySelector('.split-left');
-    out.textContent = !sel.length ? '' : left === 0 ? `Pago completo: ${money(total)}` : left > 0 ? `Falta por distribuir: ${money(left)}` : `Los valores superan el saldo en ${money(-left)}`;
+    out.textContent = !sel.length ? '' : left === 0 ? `Pago completo: ${money(total)}` : left > 0 ? `${partial ? 'Quedará por cobrar' : 'Falta por distribuir'}: ${money(left)}` : `Los valores superan el saldo en ${money(-left)}`;
     out.classList.toggle('bad', sel.length > 0 && left < 0);
   }
   function bind(form) {
@@ -223,7 +234,7 @@ function render() {
     <h2 class="section-title">Estadías activas</h2>
     ${active.length ? `<div class="stay-grid">${active.map(s => stayCard(db, s)).join('')}</div>` : ui.empty('No hay estadías activas')}
     <h2 class="section-title">Estadías finalizadas</h2>
-    ${table({ label: 'Estadías finalizadas', cols: [{ h: 'Huésped' }, { h: 'Estadía' }, { h: 'Noches', num: true }, { h: 'Total de la cuenta', num: true }, { h: 'Saldo', num: true }, { h: '', actions: true }], rows: doneRows, empty: 'Aún no hay estadías finalizadas' })}`;
+    ${table({ label: 'Estadías finalizadas', cols: [{ h: 'Huésped' }, { h: 'Estadía' }, { h: 'Noches', num: true, tab: false }, { h: 'Total de la cuenta', num: true }, { h: 'Saldo', num: true }, { h: '', actions: true }], rows: doneRows, empty: 'Aún no hay estadías finalizadas' })}`;
 }
 
 Object.assign(ui, { folioModal, folioLines, figures, paymentForm, checkOutModal });
