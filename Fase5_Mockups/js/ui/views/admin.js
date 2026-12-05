@@ -39,16 +39,16 @@ function viewUsers() {
 /* ---------- Tarifas y configuración ---------- */
 function typeForm(name) {
   const db = GC.repo.db, t = name ? GC.rooms.typeOf(db, name) : null;
-  const data = f => ({ nombre: f.nombre.value, capacidad: f.capacidad.value, tarifa: f.tarifa.value, permiteCargoExtra: f.permiteCargoExtra.checked, cargoExtra: f.cargoExtra.value, cargoExtraConcepto: f.cargoExtraConcepto.value, aplicar: f.aplicar ? f.aplicar.checked : false });
+  const data = f => ({ nombre: f.nombre.value, capacidad: f.capacidad.value, tarifa: ui.amount(f.tarifa), permiteCargoExtra: f.permiteCargoExtra.checked, cargoExtra: ui.amount(f.cargoExtra) || 0, cargoExtraConcepto: f.cargoExtraConcepto.value, reemplazar: f.reemplazar ? f.reemplazar.checked : false });
   ui.openModal({
     title: t ? `Editar tipo ${t.nombre}` : 'Nuevo tipo de habitación',
     body: `<div class="form-grid">${field({ label: 'Nombre *', control: input('nombre', t && t.nombre, `maxlength="30" ${t ? 'readonly' : ''}`) })}
-      ${field({ label: 'Capacidad sugerida *', control: input('capacidad', t ? t.capacidad : 2, 'type="number" min="1" max="255"') })}
-      ${field({ label: 'Tarifa base por noche (COP) *', control: input('tarifa', t && t.tarifa, 'type="number" min="1" step="0.01"'), span: true })}
+      ${field({ label: 'Capacidad sugerida *', control: input('capacidad', t ? t.capacidad : 2, `type="number" min="1" max="${db.settings.capacidad.capacidadMaxima}"`) })}
+      ${field({ label: 'Tarifa base por noche (COP) *', control: ui.moneyInput('tarifa', t ? t.tarifa : ''), span: true })}
       ${check({ name: 'permiteCargoExtra', label: 'Admite cargo extra por estadía', checked: t && t.permiteCargoExtra, span: true })}
-      ${field({ label: 'Cargo extra (COP)', control: input('cargoExtra', t ? t.cargoExtra : 0, 'type="number" min="0" step="0.01"') })}
+      ${field({ label: 'Cargo extra (COP)', control: ui.moneyInput('cargoExtra', t ? t.cargoExtra : 0) })}
       ${field({ label: 'Concepto del cargo', control: input('cargoExtraConcepto', t && t.cargoExtraConcepto, 'maxlength="60"') })}
-      ${t ? check({ name: 'aplicar', label: 'Aplicar tarifa y cargo a las habitaciones activas de este tipo', span: true, hint: 'Las estadías abiertas conservan el precio del check-in.' }) : ''}</div>`,
+      ${t ? `<p class="hint span2">Las habitaciones que heredan estos valores se actualizan al guardar. Las estadías abiertas conservan el precio del check-in.</p>` + check({ name: 'reemplazar', label: 'Reemplazar también los valores propios de las habitaciones', span: true }) : ''}</div>`,
     validate: f => A.validateType(GC.repo.db, data(f), name),
     onSave: f => ui.submit(() => A.saveType(data(f), name), 'Tipo de habitación guardado')
   });
@@ -69,10 +69,10 @@ function taxForm(id) {
 }
 function serviceItemForm(id) {
   const s = GC.repo.db.settings.servicios.find(x => x.id === id) || { nombre: '', precio: '', activo: true };
-  const data = f => ({ nombre: f.nombre.value, precio: f.precio.value, activo: f.activo.checked });
+  const data = f => ({ nombre: f.nombre.value, precio: ui.amount(f.precio), activo: f.activo.checked });
   ui.openModal({
     title: id ? 'Editar servicio' : 'Nuevo servicio',
-    body: `<div class="form-grid">${field({ label: 'Nombre *', control: input('nombre', s.nombre, 'maxlength="60"') })}${field({ label: 'Precio (COP) *', control: input('precio', s.precio, 'type="number" min="0.01" step="0.01"') })}${check({ name: 'activo', label: 'Disponible en el catálogo', checked: s.activo, span: true })}</div>`,
+    body: `<div class="form-grid">${field({ label: 'Nombre *', control: input('nombre', s.nombre, 'maxlength="60"') })}${field({ label: 'Precio (COP) *', control: ui.moneyInput('precio', s.precio) })}${check({ name: 'activo', label: 'Disponible en el catálogo', checked: s.activo, span: true })}</div>`,
     validate: f => A.validateService(GC.repo.db, data(f), id),
     onSave: f => ui.submit(() => A.saveService(data(f), id), 'Servicio guardado')
   });
@@ -92,7 +92,13 @@ function viewConfig() {
     ui.rowActions(btn({ act: 'type.edit', id: t.nombre, label: 'Editar', icon: 'edit' }) + menu([{ act: 'type.delete', id: t.nombre, label: 'Eliminar', icon: 'trash', danger: true, reason: A.typeBlockReason(db, t.nombre) }]))] }));
   const taxes = s.impuestos.map(t => ({ cells: [`<strong>${esc(t.nombre)}</strong><div class="small">validar [Citar fuente aquí]</div>`, `${t.tasa} %`, t.aplica.map(k => ({ alojamiento: 'Alojamiento', cargo: 'Cargo extra', servicio: 'Servicios' }[k])).join(', '), badge(t.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'tax.edit', id: t.id, label: 'Editar', icon: 'edit' }))] }));
   const cat = s.servicios.map(x => ({ cells: [esc(x.nombre), money(x.precio), badge(x.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'catalog.edit', id: x.id, label: 'Editar', icon: 'edit' }))] }));
-  return `${head('Tipos de habitación y tarifas', 'type.new', 'Nuevo tipo')}
+  const used = A.capacityUsage(db), LIM = GC.config.LIMITES;
+  const limit = (k, label) => field({ label, control: input(k, s.capacidad[k], `type="number" min="${LIM[k][0]}" max="${LIM[k][1]}"`), hint: `Permitido: ${LIM[k][0]} a ${LIM[k][1]}. En uso hoy: ${used[k]}.` });
+  return `<h2 class="section-title">Capacidad del hotel</h2>
+    <form id="capacityForm" class="panel" novalidate><div class="form-grid three">
+      ${limit('pisos', 'Número de pisos')}${limit('habitacionesPorPiso', 'Habitaciones máximas por piso')}${limit('capacidadMaxima', 'Capacidad máxima por habitación')}
+    </div><div id="capacityError" class="form-error" role="alert" hidden></div><div class="btn-row"><button type="submit" class="btn btn-primary">Guardar capacidad</button></div></form>
+    ${head('Tipos de habitación y tarifas', 'type.new', 'Nuevo tipo')}
     ${table({ label: 'Tipos de habitación', cols: [{ h: 'Tipo' }, { h: 'Capacidad', num: true }, { h: 'Tarifa base', num: true }, { h: 'Cargo extra por estadía', num: true }, { h: '', actions: true }], rows: types })}
     ${head('Impuestos', 'tax.new', 'Nuevo impuesto')}
     ${table({ label: 'Impuestos', cols: [{ h: 'Nombre' }, { h: 'Tasa', num: true }, { h: 'Base' }, { h: 'Estado' }, { h: '', actions: true }], rows: taxes })}
@@ -122,6 +128,20 @@ document.addEventListener('submit', e => {
     if (!(err instanceof GC.RuleError)) throw err;
     const box = ui.$('#policyError'); box.textContent = err.message; box.hidden = false;
     if (err.field && f.elements[err.field]) f.elements[err.field].focus();
+  }
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'capacityForm') return;
+  e.preventDefault();
+  const f = e.target;
+  try {
+    A.saveCapacity({ pisos: f.elements.pisos.value, habitacionesPorPiso: f.elements.habitacionesPorPiso.value, capacidadMaxima: f.elements.capacidadMaxima.value });
+    ui.refresh(); ui.toast('Capacidad del hotel guardada', 'success');
+  } catch (err) {
+    if (!(err instanceof GC.RuleError)) throw err;
+    const box = ui.$('#capacityError'); box.textContent = err.message; box.hidden = false;
+    if (err.field) { f.elements[err.field].setAttribute('aria-invalid', 'true'); f.elements[err.field].focus(); }
   }
 });
 

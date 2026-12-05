@@ -39,6 +39,15 @@ const money = n => {
   const v = round2(n || 0), dec = Number.isInteger(v) ? 0 : 2;
   return (v < 0 ? '−' : '') + '$ ' + Math.abs(v).toLocaleString('es-CO', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' COP';
 };
+// Importes escritos con separadores de miles (es-CO): "1.500.000,5" <-> 1500000.5
+const formatTyped = text => {
+  const clean = String(text == null ? '' : text).replace(/[^\d,]/g, ''), cut = clean.indexOf(',');
+  const int = (cut < 0 ? clean : clean.slice(0, cut)).replace(/^0+(?=\d)/, ''), dec = cut < 0 ? null : clean.slice(cut + 1).replace(/,/g, '').slice(0, 2);
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return dec === null ? grouped : `${grouped || '0'},${dec}`;
+};
+const moneyText = n => n === '' || n == null ? '' : formatTyped(String(round2(n)).replace('.', ','));
+const parseMoney = text => { const t = formatTyped(text); return t === '' ? '' : Number(t.replace(/\./g, '').replace(',', '.')); };
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -47,5 +56,5 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const byNumber = (a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true });
 
 GC.clock = clock;
-GC.util = { pad, toISO, addDays, addYears, diffDays, dateRange, parseDate, fmtDate, fmtDateTime, round2, sum, money, plural, norm, esc, clone, byNumber };
+GC.util = { pad, toISO, addDays, addYears, diffDays, dateRange, parseDate, fmtDate, fmtDateTime, round2, sum, money, formatTyped, moneyText, parseMoney, plural, norm, esc, clone, byNumber };
 })(typeof window !== 'undefined' ? window : globalThis);

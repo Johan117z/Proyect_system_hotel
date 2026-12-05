@@ -19,7 +19,8 @@ function results() {
   if (Object.keys(errors).length) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>${esc(Object.values(errors)[0])}</span></div>`;
   const list = V.availability(db, a.entrada, a.salida, { huespedes: a.huespedes, tipo: a.tipo });
   const free = list.filter(x => x.disponible).length;
-  const rows = list.map(x => {
+  const page = ui.paginate('availability', list);
+  const rows = page.items.map(x => {
     const q = x.cotizacion, r = x.room;
     return { cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">${esc(r.tipo)} · capacidad ${r.capacidad}</div>`,
       badge(x.disponible ? 'Disponible' : 'No disponible') + (x.motivo ? `<div class="small">${esc(x.motivo)}</div>` : ''),
@@ -29,7 +30,7 @@ function results() {
   });
   const n = GC.util.diffDays(a.entrada, a.salida);
   return `<p class="small" role="status">${plural(free, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(a.entrada)} al ${fmtDate(a.salida)} (${plural(n, 'noche', 'noches')}). La habitación queda libre el día de salida.</p>` +
-    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy' }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' });
+    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy' }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' }) + page.nav;
 }
 
 function render() {
@@ -37,7 +38,7 @@ function render() {
   return `<form id="availForm" class="panel filters" novalidate>
       ${field({ label: 'Fecha de entrada', control: dateInput('entrada', a.entrada) })}
       ${field({ label: 'Fecha de salida', control: dateInput('salida', a.salida) })}
-      ${field({ label: 'Huéspedes', control: input('huespedes', a.huespedes, 'type="number" min="1" max="255" placeholder="Cualquiera"') })}
+      ${field({ label: 'Huéspedes', control: input('huespedes', a.huespedes, `type="number" min="1" max="${db.settings.capacidad.capacidadMaxima}" placeholder="Cualquiera"`) })}
       ${field({ label: 'Tipo', control: select('tipo', [['', 'Todos los tipos'], ...db.settings.tiposHabitacion.map(t => [t.nombre, t.nombre])], a.tipo) })}
       <button class="btn btn-primary" type="submit">${ui.ico('search', 15)}<span>Consultar</span></button>
     </form><div id="availResults">${results()}</div>`;
@@ -47,6 +48,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   ui.state.avail = { entrada: f.entrada.value, salida: f.salida.value, huespedes: f.huespedes.value, tipo: f.tipo.value };
+  ui.state.pages.availability = 1;
   ui.$('#availResults').innerHTML = results();
 });
 

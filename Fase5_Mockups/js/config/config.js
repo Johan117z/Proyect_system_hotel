@@ -8,16 +8,20 @@ const GC = root.GC = root.GC || {};
 GC.config = {
   // Muestra las credenciales de prueba y el botón "Restablecer demo". Póngalo en false fuera de una demostración.
   DEMO_MODE: true,
-  STORAGE_KEY: 'gc_state_v3',
+  STORAGE_KEY: 'gc_state_v4',
   SESSION_KEY: 'gc_session_v2',
   HOTEL: 'Gran Continental',
   MAX_AMOUNT: 99999999.99,          // límite de las columnas DECIMAL(10,2) del modelo
   MAX_YEARS_AHEAD: 2,
   MAX_STAY_NIGHTS: 365,
-  METODOS_PAGO: ['Efectivo', 'Tarjeta', 'Transferencia']
+  METODOS_PAGO: ['Efectivo', 'Tarjeta', 'Transferencia'],
+  // SUPUESTOS DE DISEÑO (no son norma): rangos que puede elegir el administrador en "Capacidad del hotel".
+  // El número de habitación es piso × 100 + consecutivo, por eso un piso admite máximo 99.
+  LIMITES: { pisos: [1, 30], habitacionesPorPiso: [1, 99], capacidadMaxima: [1, 12] }
 };
 
 GC.defaultSettings = () => ({
+  capacidad: { pisos: 4, habitacionesPorPiso: 12, capacidadMaxima: 6 },
   tiposHabitacion: [
     { nombre: 'Sencilla', capacidad: 1, tarifa: 120000, permiteCargoExtra: false, cargoExtra: 0, cargoExtraConcepto: '' },
     { nombre: 'Doble', capacidad: 2, tarifa: 200000, permiteCargoExtra: false, cargoExtra: 0, cargoExtraConcepto: '' },

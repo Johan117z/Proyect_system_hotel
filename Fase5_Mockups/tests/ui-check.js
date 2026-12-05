@@ -39,6 +39,7 @@ window.uiCheck = async function () {
     GC.ui.go(view); await wait(60);
     const b = $(`#view [data-act="${act}"]`);
     if (!b) { problems.push(`${view}: no se encontró ${act}`); continue; }
+    if (b.getAttribute('aria-disabled') === 'true') continue;          // acción bloqueada para este rol
     b.click(); await wait(250);
     if (!$('.modal')) problems.push(`${view}: ${act} no abrió el diálogo`); else inspect(act, $('#modalRoot'));
     GC.ui.closeModal();

@@ -221,6 +221,39 @@ const input = (name, value, extra) => `<input name="${name}" value="${esc(value 
 const dateInput = (name, value, extra) => `<input name="${name}" type="date" value="${esc(value || '')}" min="2000-01-01" max="2100-12-31" ${extra || ''}>`;
 const options = (items, sel) => items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`).join('');
 const select = (name, items, sel, extra) => `<select name="${name}" ${extra || ''}>${options(items, sel)}</select>`;
+// Importes: se escriben con separadores de miles ("1.500.000"); las reglas reciben el número
+const moneyInput = (name, value, extra) => `<input name="${name}" type="text" inputmode="decimal" autocomplete="off" data-money value="${esc(GC.util.moneyText(value))}" ${extra || ''}>`;
+const amount = el => (el ? GC.util.parseMoney(el.value) : '');
+const setAmount = (el, n) => { el.value = GC.util.moneyText(n); };
+// En fase de captura: el campo ya está formateado cuando lo leen las validaciones
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.matches || !el.matches('input[data-money]')) return;
+  const before = el.value.slice(0, el.selectionStart).replace(/[^\d,]/g, '').length, text = GC.util.formatTyped(el.value);
+  if (text === el.value) return;
+  el.value = text;
+  let pos = 0;
+  for (let seen = 0; pos < text.length && seen < before; pos++) if (/[\d,]/.test(text[pos])) seen++;
+  el.setSelectionRange(pos, pos);
+}, true);
+
+/* ---------- Paginación: la página crece con el documento, sin desplazamientos anidados ---------- */
+ui.state.pages = {};
+const PAGE_SIZE = 15;
+function paginate(key, list, size) {
+  const per = size || PAGE_SIZE, pages = Math.max(1, Math.ceil(list.length / per));
+  const page = Math.min(pages, Math.max(1, ui.state.pages[key] || 1));
+  const items = list.slice((page - 1) * per, page * per);
+  const nav = pages === 1 ? '' : `<nav class="pager" aria-label="Paginación"><span class="small">${(page - 1) * per + 1} a ${(page - 1) * per + items.length} de ${list.length}</span>
+    ${btn({ act: 'page.go', id: `${key}:${page - 1}`, label: 'Anterior', icon: 'left', size: 'md', reason: page === 1 ? 'Está en la primera página' : '' })}
+    <span class="small">Página ${page} de ${pages}</span>
+    ${btn({ act: 'page.go', id: `${key}:${page + 1}`, label: 'Siguiente', icon: 'right', size: 'md', reason: page === pages ? 'Está en la última página' : '' })}</nav>`;
+  return { items, nav };
+}
+action('page.go', null, v => { const [key, n] = String(v).split(':'); ui.state.pages[key] = Number(n); ui.refresh(); const top = $('#view .pager'); if (top) top.scrollIntoView({ block: 'nearest' }); });
+// Filtro desplegable ligado a una variable de estado; cambiarlo vuelve a la primera página
+const filter = (key, items, label) => `<select data-state="${key}" aria-label="${esc(label)}">${options(items, ui.state[key])}</select>`;
+
 // Casilla con búsqueda (datalist nativo)
 const pick = (name, items, sel) => `<input name="${name}" list="${name}List" placeholder="Escriba para buscar" autocomplete="off" value="${esc((items.find(([v]) => v === sel) || [])[1] || '')}"><datalist id="${name}List">${items.map(([, l]) => `<option value="${esc(l)}">`).join('')}</datalist>`;
 const picked = (el, items) => (items.find(([, l]) => l === el.value.trim()) || [0])[0];
@@ -235,5 +268,5 @@ function attempt(fn, okMessage) {
 // Igual, dentro de un modal: guarda, avisa y repinta; el error lo muestra el propio modal
 const submit = (fn, okMessage) => { const r = fn(); ui.refresh(); if (okMessage) toast(typeof okMessage === 'function' ? okMessage(r) : okMessage, 'success'); };
 
-Object.assign(ui, { $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
+Object.assign(ui, { moneyInput, amount, setAmount, paginate, filter, $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
 })(window);

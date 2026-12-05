@@ -12,8 +12,10 @@ function seeded(today = TODAY) {
 
 test('seed: composición de los datos de demostración', () => {
   const GC = seeded(), db = GC.repo.db;
-  assert.equal(db.rooms.length, 12);
-  assert.deepEqual([...new Set(db.rooms.map(r => r.piso))].join(), '1,2,3');
+  assert.equal(db.rooms.length, 40);
+  assert.deepEqual([...new Set(db.rooms.map(r => r.piso))].join(), '1,2,3,4');
+  const lim = db.settings.capacidad;
+  db.rooms.forEach(r => assert.ok(GC.rooms.suffixOf(r) >= 1 && GC.rooms.suffixOf(r) <= lim.habitacionesPorPiso && r.piso <= lim.pisos && r.capacidad <= lim.capacidadMaxima, r.numero));
   assert.ok(db.guests.length >= 8 && db.guests.length <= 10);
   assert.ok(db.guests.every(g => g.email.endsWith('@example.com')));
   assert.ok(db.reservations.length >= 8);
@@ -42,7 +44,7 @@ test('seed: casos del panel (salida 08/12, vencida, llegadas, salidas, alertas)'
   assert.equal(d.salidas.length, 1);
   ['vencida', 'noshow', 'limpieza'].forEach(t => assert.ok(d.alertas.some(a => a.tipo === t), t));
   assert.equal(d.mantenimiento, 1);
-  assert.equal(d.operativas, 11);
+  assert.equal(d.operativas, 39);
   assert.equal(d.enCasa, 3);
 });
 

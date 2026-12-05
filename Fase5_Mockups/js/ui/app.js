@@ -42,6 +42,10 @@ function renderUser() {
   $('#avatar').textContent = u.nombre.charAt(0).toUpperCase();
 }
 
+// Altura real de la barra superior: la usan los encabezados fijos
+const syncTopbar = () => document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`);
+window.addEventListener('resize', () => { if (!$('#app').hidden) syncTopbar(); });
+
 function refresh() {
   if (!GC.auth.user()) return;
   if (!visibleViews().includes(ui.state.view)) ui.state.view = 'panel';
@@ -56,6 +60,7 @@ function refresh() {
   if (v.afterRender) v.afterRender();
   ui.drawCharts();
   renderNav(); renderUser();
+  syncTopbar();
   window.scrollTo(0, y);
 }
 function go(view) {
@@ -95,6 +100,7 @@ document.addEventListener('change', e => {
   const key = e.target.dataset && e.target.dataset.state;
   if (!key) return;
   ui.state[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  ui.state.pages = {};
   refresh();
 });
 

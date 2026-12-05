@@ -17,17 +17,52 @@ function statusToday(r) {
   return maintCovers(r, GC.clock.today()) ? 'Mantenimiento' : r.estado;
 }
 
-function validate(db, d, id) {
-  const e = {}, prev = id ? db.rooms.find(r => r.id === id) : null;
-  const numero = String(d.numero || '').trim();
-  if (!/^\d{1,5}$/.test(numero) || +numero < 1 || +numero > 65535) e.numero = 'Debe ser un número entre 1 y 65535';
-  else if (db.rooms.some(r => r.id !== id && +r.numero === +numero)) e.numero = 'Ese número ya está registrado';
-  const piso = Number(d.piso);
-  if (!Number.isInteger(piso) || piso < 1 || piso > 99) e.piso = 'Debe ser un piso entre 1 y 99';
+/* ---------- Numeración: piso × 100 + consecutivo (piso 3 → 301, 302…) ---------- */
+const roomNumber = (piso, n) => String(piso * 100 + n);
+const suffixOf = r => Number(r.numero) - r.piso * 100;
+// Números libres de un piso. Los de habitaciones desactivadas siguen ocupados: conservan su historial.
+function freeNumbers(db, piso) {
+  const used = new Set(db.rooms.map(r => Number(r.numero)));
+  return Array.from({ length: db.settings.capacidad.habitacionesPorPiso }, (_, i) => roomNumber(piso, i + 1)).filter(n => !used.has(Number(n)));
+}
+const floors = db => Array.from({ length: db.settings.capacidad.pisos }, (_, i) => i + 1);
+
+/* ---------- Herencia desde el tipo, con sobrescritura explícita ---------- */
+const INHERITED = ['capacidad', 'tarifa', 'cargoExtra'];
+function isOwn(db, r, field) {
+  if (r.propio) return !!r.propio[field];
+  const t = typeOf(db, r.tipo);
+  return !t || Number(r[field] || 0) !== Number(t[field] || 0);
+}
+// Valores efectivos de los datos de un formulario: lo no sobrescrito se toma del tipo
+function resolve(db, d) {
+  const t = typeOf(db, d.tipo), out = Object.assign({}, d), propio = {};
+  INHERITED.forEach(k => {
+    if (!t) return;
+    propio[k] = d.propio ? !!d.propio[k] : d[k] !== undefined && d[k] !== '' && Number(d[k]) !== Number(t[k]);
+    if (k === 'cargoExtra' && !t.permiteCargoExtra) propio[k] = false;
+    if (!propio[k]) out[k] = t[k];
+  });
+  if (t && !propio.cargoExtra) out.cargoExtraConcepto = t.cargoExtraConcepto;
+  out.propio = propio;
+  return out;
+}
+
+function validate(db, data, id) {
+  const e = {}, prev = id ? db.rooms.find(r => r.id === id) : null, d = resolve(db, data), limits = db.settings.capacidad;
+  const piso = Number(prev ? prev.piso : d.piso), numero = String(prev ? prev.numero : d.numero || '').trim();
+  if (!prev) {
+    if (!Number.isInteger(piso) || piso < 1 || piso > limits.pisos) e.piso = 'Elija un piso de la lista';
+    else {
+      const suffix = Number(numero) - piso * 100;
+      if (!/^\d+$/.test(numero) || suffix < 1 || suffix > limits.habitacionesPorPiso) e.numero = `El número debe estar entre ${roomNumber(piso, 1)} y ${roomNumber(piso, limits.habitacionesPorPiso)}`;
+      else if (db.rooms.some(r => Number(r.numero) === Number(numero))) e.numero = 'Ese número ya está registrado';
+    }
+  }
   const tipo = typeOf(db, d.tipo);
   if (!tipo) e.tipo = 'Elija un tipo de habitación';
   const cap = Number(d.capacidad);
-  if (!Number.isInteger(cap) || cap < 1 || cap > 255) e.capacidad = 'Debe estar entre 1 y 255 huéspedes';
+  if (!Number.isInteger(cap) || cap < 1 || cap > limits.capacidadMaxima) e.capacidad = `Debe estar entre 1 y ${plural(limits.capacidadMaxima, 'huésped', 'huéspedes')}`;
   const tarifa = round2(d.tarifa);
   if (!(tarifa > 0)) e.tarifa = 'Debe ser un valor mayor que cero';
   else if (tarifa > GC.config.MAX_AMOUNT) e.tarifa = `No puede superar ${money(GC.config.MAX_AMOUNT)}`;
@@ -49,17 +84,17 @@ function validate(db, d, id) {
 function save(data, id) {
   return command('rooms.manage', db => {
     throwFirst(validate(db, data, id));
-    const tipo = typeOf(db, data.tipo);
-    const extra = tipo.permiteCargoExtra ? round2(data.cargoExtra || 0) : 0;
+    const d = resolve(db, data), tipo = typeOf(db, d.tipo);
+    const extra = tipo.permiteCargoExtra ? round2(d.cargoExtra || 0) : 0;
     const fields = {
-      numero: String(data.numero).trim(), piso: Number(data.piso), tipo: data.tipo, capacidad: Number(data.capacidad),
-      tarifa: round2(data.tarifa), cargoExtra: extra, cargoExtraConcepto: extra ? String(data.cargoExtraConcepto).trim() : ''
+      numero: String(d.numero).trim(), piso: Number(d.piso), tipo: d.tipo, capacidad: Number(d.capacidad),
+      tarifa: round2(d.tarifa), cargoExtra: extra, cargoExtraConcepto: extra ? String(d.cargoExtraConcepto).trim() : '', propio: d.propio
     };
     let r;
     if (id) {
       r = find(db, 'rooms', id, 'La habitación');
       assert(r.activo !== false, 'La habitación está desactivada; reactívela para editarla');
-      Object.assign(r, fields, { numero: r.numero });
+      Object.assign(r, fields, { numero: r.numero, piso: r.piso });
     } else {
       r = Object.assign({ id: GC.repo.nextId(db, 'room'), estado: 'Disponible', mantenimiento: null, activo: true }, fields);
       db.rooms.push(r);
@@ -158,5 +193,5 @@ function setActive(id, active) {
 const active = db => db.rooms.filter(r => r.activo !== false).sort(GC.util.byNumber);
 const search = (db, q) => active(db).filter(r => norm(`${r.numero} ${r.tipo}`).includes(norm(q)));
 
-GC.rooms = { typeOf, maintCovers, maintOverlaps, statusToday, validate, save, validateMaintenance, setMaintenance, endMaintenance, markReady, dependencies, deleteBlockReason, deactivateBlockReason, remove, setActive, active, search };
+GC.rooms = { typeOf, roomNumber, suffixOf, freeNumbers, floors, isOwn, resolve, INHERITED, maintCovers, maintOverlaps, statusToday, validate, save, validateMaintenance, setMaintenance, endMaintenance, markReady, dependencies, deleteBlockReason, deactivateBlockReason, remove, setActive, active, search };
 })(typeof window !== 'undefined' ? window : globalThis);

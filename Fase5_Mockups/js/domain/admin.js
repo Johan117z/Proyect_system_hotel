@@ -48,6 +48,41 @@ function setUserActive(id, active) {
   });
 }
 
+/* ---------- Capacidad del hotel ---------- */
+// Lo que ya existe y por tanto fija el mínimo de cada límite
+function capacityUsage(db) {
+  const perFloor = new Map();
+  db.rooms.forEach(r => perFloor.set(r.piso, (perFloor.get(r.piso) || 0) + 1));
+  return {
+    pisos: Math.max(0, ...db.rooms.map(r => r.piso)),
+    habitacionesPorPiso: Math.max(0, ...perFloor.values(), ...db.rooms.map(GC.rooms.suffixOf)),
+    capacidadMaxima: Math.max(0, ...db.rooms.map(r => r.capacidad), ...db.settings.tiposHabitacion.map(t => t.capacidad))
+  };
+}
+const LIMIT_TEXT = {
+  pisos: ['Pisos', u => `Ya hay habitaciones en el piso ${u}`],
+  habitacionesPorPiso: ['Habitaciones por piso', u => `Ya existe una habitación en la posición ${u} de un piso`],
+  capacidadMaxima: ['Capacidad máxima por habitación', u => `Ya hay habitaciones o tipos con capacidad ${u}`]
+};
+function validateCapacity(db, d) {
+  const e = {}, used = capacityUsage(db);
+  Object.entries(GC.config.LIMITES).forEach(([k, [min, max]]) => {
+    const v = Number(d[k]);
+    if (!Number.isInteger(v) || v < min || v > max) e[k] = `Entre ${min} y ${max}`;
+    else if (v < used[k]) e[k] = `${LIMIT_TEXT[k][1](used[k])}: el límite no puede ser menor`;
+  });
+  return e;
+}
+function saveCapacity(d) {
+  return command('config.manage', db => {
+    throwFirst(validateCapacity(db, d));
+    const next = { pisos: Number(d.pisos), habitacionesPorPiso: Number(d.habitacionesPorPiso), capacidadMaxima: Number(d.capacidadMaxima) };
+    db.settings.capacidad = next;
+    audit(db, 'Editar', 'Configuración', 'Capacidad del hotel');
+    return next;
+  });
+}
+
 /* ---------- Tipos de habitación y tarifas ---------- */
 function validateType(db, d, original) {
   const e = {}, name = String(d.nombre || '').trim();
@@ -55,8 +90,13 @@ function validateType(db, d, original) {
     if (!name || name.length > 30) e.nombre = 'Entre 1 y 30 caracteres';
     else if (db.settings.tiposHabitacion.some(t => norm(t.nombre) === norm(name))) e.nombre = 'Ese tipo ya existe';
   }
-  const cap = Number(d.capacidad);
-  if (!Number.isInteger(cap) || cap < 1 || cap > 255) e.capacidad = 'Entre 1 y 255';
+  const cap = Number(d.capacidad), max = db.settings.capacidad.capacidadMaxima;
+  if (!Number.isInteger(cap) || cap < 1 || cap > max) e.capacidad = `Entre 1 y ${max} (límite del hotel)`;
+  else if (original) {
+    const heirs = db.rooms.filter(r => r.tipo === original && (d.reemplazar || !GC.rooms.isOwn(db, r, 'capacidad')));
+    const need = Math.max(0, ...db.reservations.filter(x => GC.reservations.isLive(x) && heirs.some(r => r.id === x.habitacionId)).map(x => x.numHuespedes));
+    if (cap < need) e.capacidad = `Hay una reserva para ${GC.util.plural(need, 'huésped', 'huéspedes')} en una habitación de este tipo`;
+  }
   if (!(round2(d.tarifa) > 0) || round2(d.tarifa) > GC.config.MAX_AMOUNT) e.tarifa = 'Debe ser mayor que cero';
   if (d.permiteCargoExtra) {
     const x = round2(d.cargoExtra || 0);
@@ -71,11 +111,19 @@ function saveType(data, original) {
     const extra = data.permiteCargoExtra ? round2(data.cargoExtra || 0) : 0;
     const fields = { capacidad: Number(data.capacidad), tarifa: round2(data.tarifa), permiteCargoExtra: !!data.permiteCargoExtra, cargoExtra: extra, cargoExtraConcepto: extra ? data.cargoExtraConcepto.trim() : '' };
     let t;
-    if (original) { t = GC.rooms.typeOf(db, original); assert(!!t, 'El tipo no existe'); Object.assign(t, fields); }
-    else { t = Object.assign({ nombre: data.nombre.trim() }, fields); db.settings.tiposHabitacion.push(t); }
-    // Las estadías abiertas no cambian: su precio quedó congelado en el check-in
-    if (original && data.aplicar) db.rooms.filter(r => r.tipo === t.nombre && r.activo !== false).forEach(r => { r.tarifa = t.tarifa; r.cargoExtra = t.cargoExtra; r.cargoExtraConcepto = t.cargoExtraConcepto; });
-    audit(db, original ? 'Editar' : 'Crear', 'Tipo de habitación', `${t.nombre} · ${money(t.tarifa)}${data.aplicar ? ' · aplicado a habitaciones' : ''}`);
+    if (original) {
+      t = GC.rooms.typeOf(db, original); assert(!!t, 'El tipo no existe');
+      // Qué habitaciones heredan se decide ANTES de cambiar el tipo. Las estadías abiertas no cambian: su precio quedó congelado.
+      const plan = db.rooms.filter(r => r.tipo === original).map(r => ({ r, own: GC.rooms.INHERITED.reduce((o, k) => (o[k] = !data.reemplazar && GC.rooms.isOwn(db, r, k), o), {}) }));
+      Object.assign(t, fields);
+      plan.forEach(({ r, own }) => {
+        if (!t.permiteCargoExtra) own.cargoExtra = false;
+        GC.rooms.INHERITED.forEach(k => { if (!own[k]) r[k] = t[k]; });
+        if (!own.cargoExtra) r.cargoExtraConcepto = t.cargoExtraConcepto;
+        r.propio = own;
+      });
+    } else { t = Object.assign({ nombre: data.nombre.trim() }, fields); db.settings.tiposHabitacion.push(t); }
+    audit(db, original ? 'Editar' : 'Crear', 'Tipo de habitación', `${t.nombre} · ${money(t.tarifa)}${data.reemplazar ? ' · reemplazó valores propios' : ''}`);
   });
 }
 function typeBlockReason(db, name) {
@@ -156,5 +204,5 @@ function auditLog(query) {
   return clone(GC.repo.db.audit).filter(a => !q || norm(`${a.usuario} ${a.accion} ${a.entidad} ${a.detalle}`).includes(q)).reverse();
 }
 
-GC.admin = { validateUser, saveUser, userBlockReason, setUserActive, validateType, saveType, typeBlockReason, removeType, validateTax, saveTax, validateService, saveService, validatePolicies, savePolicies, auditLog };
+GC.admin = { capacityUsage, validateCapacity, saveCapacity, validateUser, saveUser, userBlockReason, setUserActive, validateType, saveType, typeBlockReason, removeType, validateTax, saveTax, validateService, saveService, validatePolicies, savePolicies, auditLog };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@ const GC = root.GC, ui = GC.ui, V = GC.reservations;
 const { esc, fmtDate, addDays, dateRange, parseDate, plural } = GC.util;
 const { btn, action } = ui;
 const DAYS = 14;
-ui.state.calStart = null;
+Object.assign(ui.state, { calStart: null, calFloor: '', calState: '' });
 
 const start = () => ui.state.calStart || addDays(GC.clock.today(), -2);
 const part = (iso, opts) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CO', opts).replace('.', ''); };
@@ -48,13 +48,18 @@ function row(db, r, days) {
 function render() {
   const db = GC.repo.db, from = start(), days = dateRange(from, addDays(from, DAYS)), today = GC.clock.today();
   const head = `<div class="cal-row head"><div class="cal-name"><small>Habitación</small></div>${days.map((d, i) => `<div class="cal-day${d === today ? ' today' : ''}" style="grid-column:${i + 2}"><span>${part(d, { weekday: 'short' })}</span><b>${d.slice(8)}</b></div>`).join('')}</div>`;
-  const rooms = GC.rooms.active(db);
+  const all = GC.rooms.active(db), floors = [...new Set(all.map(r => r.piso))].sort((a, b) => a - b);
+  const rooms = all.filter(r => (!ui.state.calFloor || r.piso === Number(ui.state.calFloor)) && (!ui.state.calState || GC.rooms.statusToday(r) === ui.state.calState));
+  // Todas las habitaciones en una sola página: se agrupan por piso y el encabezado queda fijo al desplazarse
+  const body = floors.filter(p => rooms.some(r => r.piso === p)).map(p => `<div class="cal-floor">Piso ${p}</div>${rooms.filter(r => r.piso === p).map(r => row(db, r, days)).join('')}`).join('');
   return `<div class="view-head"><p class="lead" aria-live="polite">${fmtDate(from)} a ${fmtDate(days[DAYS - 1])} · ${plural(rooms.length, 'habitación', 'habitaciones')}</p>
-      <div class="toolbar">${btn({ act: 'cal.prev', label: 'Anterior', icon: 'left', size: 'md' })}${btn({ act: 'cal.today', label: 'Hoy', size: 'md' })}${btn({ act: 'cal.next', label: 'Siguiente', icon: 'right', size: 'md' })}
+      <div class="toolbar">${ui.filter('calFloor', [['', 'Todos los pisos'], ...floors.map(p => [p, `Piso ${p}`])], 'Filtrar por piso')}
+      ${ui.filter('calState', [['', 'Todos los estados'], ...['Disponible', 'Ocupada', 'Limpieza', 'Mantenimiento'].map(x => [x, `${x} hoy`])], 'Filtrar por estado de hoy')}
+      ${btn({ act: 'cal.prev', label: 'Anterior', icon: 'left', size: 'md' })}${btn({ act: 'cal.today', label: 'Hoy', size: 'md' })}${btn({ act: 'cal.next', label: 'Siguiente', icon: 'right', size: 'md' })}
       <input type="date" id="calDate" value="${from}" aria-label="Ir a la fecha" style="width:auto">
       ${btn({ act: 'res.new', label: 'Nueva reserva', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
     <div class="legend">${['Pendiente', 'En estadía', 'Finalizada', 'Vencida', 'Mantenimiento'].map(ui.badge).join('')}</div>
-    ${rooms.length ? `<div class="cal-wrap" role="region" aria-label="Calendario de ocupación" tabindex="0"><div class="cal">${head}${rooms.map(r => row(db, r, days)).join('')}</div></div>` : ui.empty('No hay habitaciones activas')}
+    ${rooms.length ? `<div class="cal-wrap" role="region" aria-label="Calendario de ocupación" tabindex="0"><div class="cal">${head}${body}</div></div>` : ui.empty(all.length ? 'Ninguna habitación coincide con los filtros' : 'No hay habitaciones activas')}
     <p class="small">Seleccione un espacio libre para crear la reserva. Con el teclado: Tab llega al primer espacio libre y las flechas se desplazan entre espacios.</p>`;
 }
 

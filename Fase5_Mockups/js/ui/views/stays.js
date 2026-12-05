@@ -59,22 +59,22 @@ const backToFolio = id => { ui.refresh(); folioModal(id); return false; };
 
 function serviceForm(stayId) {
   const db = GC.repo.db, s = stayById(stayId), cat = db.settings.servicios.filter(x => x.activo);
-  const data = f => ({ concepto: f.concepto.value, cantidad: f.cantidad.value, valorUnit: f.valorUnit.value, fecha: f.fecha.value });
+  const data = f => ({ concepto: f.concepto.value, cantidad: f.cantidad.value, valorUnit: ui.amount(f.valorUnit), fecha: f.fecha.value });
   ui.openModal({
     title: `Agregar servicio · Hab. ${roomOf(db, s.habitacionId).numero}`,
     body: `<div class="form-grid">
       <div class="span2">${field({ label: 'Servicio del catálogo', control: select('catalogo', [['', 'Otro (escribir)'], ...cat.map(c => [c.id, `${c.nombre} · ${money(c.precio)}`])], '') })}</div>
       <div class="span2">${field({ label: 'Concepto *', control: input('concepto', '', 'maxlength="80"') })}</div>
       ${field({ label: 'Cantidad *', control: input('cantidad', 1, 'type="number" min="1" max="999"') })}
-      ${field({ label: 'Valor unitario (COP) *', control: input('valorUnit', '', 'type="number" min="0.01" step="0.01"') })}
+      ${field({ label: 'Valor unitario (COP) *', control: ui.moneyInput('valorUnit', '') })}
       ${field({ label: 'Fecha del consumo *', control: dateInput('fecha', GC.clock.today()) })}
     </div><div class="quote" id="svcTotal" aria-live="polite"></div>
     ${GC.folio.liveInvoices(db, stayId).length ? `<div class="notice">${ui.ico('info', 16)}<span>La estadía ya tiene factura. Este servicio quedará pendiente para un cargo complementario; la factura emitida no cambia.</span></div>` : ''}`,
     saveLabel: 'Agregar',
     validate: f => S.validateService(GC.repo.db, stayId, data(f)),
     onOpen: f => {
-      const total = () => { ui.$('#svcTotal').textContent = `Total del servicio: ${money(round2(Number(f.cantidad.value || 0) * Number(f.valorUnit.value || 0)))}`; };
-      f.catalogo.addEventListener('change', () => { const c = cat.find(x => x.id === Number(f.catalogo.value)); if (c) { f.concepto.value = c.nombre; f.valorUnit.value = c.precio; } total(); });
+      const total = () => { ui.$('#svcTotal').textContent = `Total del servicio: ${money(round2(Number(f.cantidad.value || 0) * Number(ui.amount(f.valorUnit) || 0)))}`; };
+      f.catalogo.addEventListener('change', () => { const c = cat.find(x => x.id === Number(f.catalogo.value)); if (c) { f.concepto.value = c.nombre; ui.setAmount(f.valorUnit, c.precio); } total(); });
       f.addEventListener('input', total); total();
     },
     onSave: f => { ui.submit(() => S.addService(stayId, data(f)), x => `Servicio agregado: ${x.concepto}`); return backToFolio(stayId); }
@@ -83,12 +83,12 @@ function serviceForm(stayId) {
 
 function paymentForm(reservaId, title) {
   const db = GC.repo.db, max = GC.billing.outstanding(db, reservaId);
-  const data = f => ({ metodo: f.metodo.value, monto: f.monto.value, fecha: f.fecha.value });
+  const data = f => ({ metodo: f.metodo.value, monto: ui.amount(f.monto), fecha: f.fecha.value });
   ui.openModal({
     title: title || 'Registrar pago',
     body: `<p>Saldo de la cuenta: <b>${money(max)}</b></p><div class="form-grid">
       ${field({ label: 'Método *', control: select('metodo', [['', 'Seleccione'], ...GC.config.METODOS_PAGO.map(m => [m, m])], '') })}
-      ${field({ label: 'Monto (COP) *', control: input('monto', max, 'type="number" min="0.01" step="0.01"') })}
+      ${field({ label: 'Monto (COP) *', control: ui.moneyInput('monto', max > 0 ? max : '') })}
       ${field({ label: 'Fecha *', control: dateInput('fecha', GC.clock.today()) })}</div>`,
     saveLabel: 'Registrar',
     validate: f => GC.billing.validatePayment(GC.repo.db, reservaId, data(f)),

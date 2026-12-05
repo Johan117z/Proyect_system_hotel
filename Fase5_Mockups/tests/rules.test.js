@@ -317,6 +317,54 @@ test('la bitácora se entrega como copia: no se puede alterar desde la consulta'
   assert.equal(t.GC.admin.auditLog()[0].accion, 'Crear');
 });
 
+/* ---------- Capacidad del hotel y numeración ---------- */
+test('límites: no se reduce un límite por debajo de lo existente ni se sale del rango permitido', () => {
+  const t = setup(), save = d => t.GC.admin.saveCapacity(Object.assign({ pisos: 4, habitacionesPorPiso: 12, capacidadMaxima: 6 }, d));
+  rejects(assert, () => save({ pisos: 1 }), /piso 2/);
+  rejects(assert, () => save({ habitacionesPorPiso: 1 }), /posición 2/);
+  rejects(assert, () => save({ capacidadMaxima: 3 }), /capacidad 4/);
+  rejects(assert, () => save({ pisos: 31 }), /Entre 1 y 30/);
+  rejects(assert, () => save({ habitacionesPorPiso: 100 }), /Entre 1 y 99/);
+  save({ pisos: 2, habitacionesPorPiso: 2, capacidadMaxima: 4 });
+  assert.equal(t.db().settings.capacidad.pisos, 2);
+  t.as('recepcion');
+  rejects(assert, () => save({}), /Acceso denegado/);
+});
+
+test('límites: el número pertenece al piso elegido y respeta los máximos', () => {
+  const t = setup(), add = d => t.GC.rooms.save(Object.assign({ piso: 3, numero: '301', tipo: 'Doble' }, d));
+  assert.equal(t.GC.rooms.freeNumbers(t.db(), 1)[0], '103');
+  rejects(assert, () => add({ numero: '401' }), /entre 301 y 312/);
+  rejects(assert, () => add({ numero: '313' }), /entre 301 y 312/);
+  rejects(assert, () => add({ piso: 5, numero: '501' }), /piso de la lista/);
+  rejects(assert, () => add({ capacidad: 7 }), /entre 1 y 6/);
+  rejects(assert, () => add({ piso: 1, numero: '101' }), /ya está registrado/);
+});
+
+test('habitaciones: heredan del tipo y la sobrescritura es explícita', () => {
+  const t = setup();
+  const a = t.GC.rooms.save({ piso: 3, numero: '301', tipo: 'Doble' });
+  const b = t.GC.rooms.save({ piso: 3, numero: '302', tipo: 'Doble', tarifa: 260000, propio: { tarifa: true } });
+  assert.deepEqual([a.capacidad, a.tarifa, a.propio.tarifa].join(), '2,200000,false');
+  assert.deepEqual([b.capacidad, b.tarifa, b.propio.tarifa].join(), '2,260000,true');
+  const type = () => t.GC.rooms.typeOf(t.db(), 'Doble');
+  const rate = n => t.db().rooms.find(r => r.numero === n).tarifa;
+  t.GC.admin.saveType(Object.assign({}, type(), { tarifa: 220000 }), 'Doble');
+  assert.deepEqual([rate('301'), rate('302')].join(), '220000,260000');
+  t.GC.admin.saveType(Object.assign({}, type(), { tarifa: 230000, reemplazar: true }), 'Doble');
+  assert.equal(rate('302'), 230000);
+});
+
+test('importes: separadores de miles al escribir y lectura exacta', () => {
+  const u = setup().GC.util;
+  assert.equal(u.formatTyped('1500000'), '1.500.000');
+  assert.equal(u.formatTyped('1.500.0000,567'), '15.000.000,56');
+  assert.equal(u.parseMoney('1.830.000'), 1830000);
+  assert.equal(u.parseMoney('25.000,5'), 25000.5);
+  assert.equal(u.parseMoney(''), '');
+  assert.equal(u.moneyText(25000.5), '25.000,5');
+});
+
 test('contraste AA de todos los tokens', () => {
   const bad = require('./contrast').check().filter(r => !r.ok);
   assert.deepEqual(bad.map(r => `${r.fg}/${r.bg} ${r.value.toFixed(2)}`), []);

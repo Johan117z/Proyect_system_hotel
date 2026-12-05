@@ -15,13 +15,21 @@ const DEMO_USERS = [
 function masterData(today) {
   const s = GC.repo.emptyState(), types = s.settings.tiposHabitacion;
   s.users = DEMO_USERS.map(u => Object.assign({ activo: true }, u));
-  const ROOMS = [['101', 'Sencilla'], ['102', 'Doble'], ['103', 'Doble'], ['104', 'Sencilla'],
-    ['201', 'Suite'], ['202', 'Sencilla'], ['203', 'Doble'], ['204', 'Sencilla'],
-    ['301', 'Suite'], ['302', 'Doble'], ['303', 'Doble'], ['304', 'Suite']];
-  s.rooms = ROOMS.map(([numero, tipo], i) => {
-    const t = types.find(x => x.nombre === tipo);
-    return { id: i + 1, numero, piso: Number(numero[0]), tipo, capacidad: t.capacidad, tarifa: t.tarifa, cargoExtra: t.cargoExtra, cargoExtraConcepto: t.cargoExtraConcepto, estado: 'Disponible', mantenimiento: null, activo: true };
-  });
+  // 40 habitaciones en 4 pisos: pisos 1 a 3 mezclan tipos; cada piso tiene 10
+  const PLANTA = {
+    1: ['Sencilla', 'Doble', 'Doble', 'Sencilla', 'Sencilla', 'Doble', 'Sencilla', 'Doble', 'Doble', 'Sencilla'],
+    2: ['Suite', 'Sencilla', 'Doble', 'Sencilla', 'Doble', 'Doble', 'Sencilla', 'Doble', 'Sencilla', 'Suite'],
+    3: ['Suite', 'Doble', 'Doble', 'Suite', 'Doble', 'Sencilla', 'Doble', 'Sencilla', 'Doble', 'Suite'],
+    4: ['Doble', 'Doble', 'Sencilla', 'Doble', 'Suite', 'Doble', 'Sencilla', 'Doble', 'Suite', 'Suite']
+  };
+  s.rooms = Object.entries(PLANTA).flatMap(([piso, tipos]) => tipos.map((tipo, i) => ({ numero: GC.rooms.roomNumber(Number(piso), i + 1), piso: Number(piso), tipo })))
+    .map((r, i) => {
+      const t = types.find(x => x.nombre === r.tipo);
+      return Object.assign({ id: i + 1 }, r, { capacidad: t.capacidad, tarifa: t.tarifa, cargoExtra: t.cargoExtra, cargoExtraConcepto: t.cargoExtraConcepto, propio: { capacidad: false, tarifa: false, cargoExtra: false }, estado: 'Disponible', mantenimiento: null, activo: true });
+    });
+  // Una sobrescritura de ejemplo: suite con tarifa propia
+  const premium = s.rooms.find(r => r.numero === '410');
+  premium.tarifa = 390000; premium.propio.tarifa = true;
   const GUESTS = [
     ['Carlos', 'Pérez', 'CC', '1075234567', 'Colombiana', '3005550101', 'carlos.perez'],
     ['Ana María', 'Gómez', 'CC', '1075987654', 'Colombiana', '3005550102', 'ana.gomez'],
@@ -80,6 +88,13 @@ function build() {
     book('302', 6, 2, 6, { numHuespedes: 2, acompanantes: 'Acompañante de demostración', anticipo: 200000, metodoAnticipo: 'Transferencia', observaciones: 'Solicita habitación silenciosa.' });
     book('303', 7, 5, 8);
     GC.reservations.cancel(book('204', 9, 4, 6).id, 'Cambio de planes del huésped');
+    // Reservas futuras en los pisos altos para poblar el calendario (ninguna ingresa ni sale hoy)
+    book('105', 1, 4, 6);
+    book('206', 2, 7, 9, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' });
+    book('305', 5, 1, 4);
+    book('401', 3, 5, 9);
+    book('405', 4, 9, 12);
+    book('410', 8, 2, 5);
     GC.rooms.setMaintenance(R('304'), { desde: today, hasta: addDays(today, 3), motivo: 'Reparación del aire acondicionado' });
     GC.repo.transaction(db => { db.rooms.find(r => r.numero === '202').estado = 'Limpieza'; });
     return GC.repo.db;

@@ -179,12 +179,14 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 .notice .ic{margin-top:2px}
 
 /* ---------- Tablas ---------- */
-.table-wrap{container-type:inline-size;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow);overflow:auto;max-height:min(70vh,760px);margin-bottom:var(--s5)}
-.table-wrap.plain{box-shadow:none;max-height:none;margin-bottom:var(--s3)}
+.table-wrap{container-type:inline-size;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow);margin-bottom:var(--s5)}
+.table-wrap.plain{box-shadow:none;margin-bottom:var(--s3)}
+.table thead th:first-child{border-top-left-radius:var(--r2)}.table thead th:last-child{border-top-right-radius:var(--r2)}
+.pager{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--s3);margin:calc(var(--s3) * -1) 0 var(--s5)}
 .table{width:100%;border-collapse:separate;border-spacing:0}
 .table th,.table td{padding:var(--s3);text-align:left;vertical-align:middle;border-bottom:1px solid var(--border)}
 .table th:first-child,.table td:first-child{padding-left:var(--s4)}
-.table thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}
+.table thead th{position:sticky;top:var(--topbar-h,66px);z-index:2;background:var(--surface-2);font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}
 .table th.num,.table td.num{text-align:right}
 .table td.num{white-space:nowrap}
 .table td.actions{width:1%;text-align:right}
@@ -204,6 +206,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 .folio .subtotal td,.inv-table .subtotal td{font-weight:600}
 .folio .total td{font-size:16px;border-top:2px solid var(--navy-900)}
 .folio td .btn{margin-left:var(--s2)}
+.modal .table thead th,.panel .table thead th{position:static}
 
 /* Cuando la tabla no cabe, cada fila se vuelve una tarjeta: nunca hay texto cortado */
 @container (max-width:700px){
@@ -234,7 +237,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 .move-list li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);padding:var(--s2) 0;border-bottom:1px solid var(--border)}
 .move-list li:last-child{border:0}
 .move-list li>div b,.move-list li>div span{display:block}
-.alert-list{display:flex;flex-direction:column;gap:var(--s2);max-height:280px;overflow:auto;padding:2px}
+.alert-list{display:flex;flex-direction:column;gap:var(--s2);padding:2px}
 .alert-item button{display:flex;gap:var(--s2);align-items:center;width:100%;min-height:var(--touch);padding:var(--s2) var(--s3);border:0;border-radius:var(--r1);text-align:left;cursor:pointer;background:var(--navy-100);color:var(--navy-900);font-size:13px}
 .alert-item button span{flex:1}
 .alert-item.peligro button{background:var(--peligro-bg);color:var(--peligro)}
@@ -257,13 +260,12 @@ details[open] summary::after{content:"▴"}
 .floor{margin-bottom:var(--s4)}
 .floor-name{font:600 12px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--gold-600);display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s2)}
 .floor-name::after{content:"";height:1px;flex:1;background:var(--border-strong)}
-.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:1fr;gap:var(--s3)}
-.tile{display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:var(--r2);box-shadow:var(--shadow);padding:var(--s3) var(--s4);min-height:190px;min-width:0;transition:transform var(--ease),box-shadow var(--ease)}
-.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
-.tile-top{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap}
-.tile h4{font-size:28px}
-.tile-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile-act{margin-top:auto;padding-top:var(--s2);min-height:48px}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:var(--s2)}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:68px;min-width:0;padding:var(--s2) var(--s3);text-align:left;cursor:pointer;background:var(--cbg);border:1px solid var(--c);border-left-width:4px;border-radius:var(--r1);color:var(--c);transition:transform var(--ease),box-shadow var(--ease)}
+.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tile b{font-family:var(--serif);font-size:20px;line-height:1.2;color:var(--text)}
+.tile-state{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.map-head{margin:var(--s6) 0 var(--s3)}
 .perms{margin-top:var(--s5)}
 .perm-list{display:flex;flex-wrap:wrap;gap:var(--s2);padding-bottom:var(--s2)}
 .perm{display:inline-flex;gap:6px;align-items:center;padding:4px var(--s3);border-radius:999px;font-size:12.5px;background:var(--disponible-bg);color:var(--disponible)}
@@ -313,10 +315,13 @@ details[open] summary::after{content:"▴"}
 .legal{margin-top:var(--s4);padding:var(--s3);border:1px dashed var(--control-border);border-radius:var(--r1);font-size:12.5px;text-align:center}
 
 /* ---------- Calendario de ocupación ---------- */
-.cal-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow);overflow:auto;max-height:72vh}
+.cal-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--shadow);overflow-x:auto;margin-bottom:var(--s4)}
+.cal-floor{padding:var(--s1) var(--s3);background:var(--gold-100);color:var(--gold-600);font:600 11.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--border)}
 .cal{--days:14;min-width:576px}
 .cal-row{display:grid;grid-template-columns:minmax(72px,120px) repeat(var(--days),minmax(36px,1fr));grid-template-rows:48px;border-bottom:1px solid var(--border)}
-.cal-row.head{position:sticky;top:0;z-index:4;background:var(--surface-2)}
+.cal-row.head{background:var(--surface-2)}
+/* Cuando el calendario cabe completo, el encabezado se fija con el desplazamiento de la página */
+@media (min-width:900px){.cal-wrap{overflow:visible}.cal-row.head{position:sticky;top:var(--topbar-h,66px);z-index:4}}
 .cal-name{grid-column:1;grid-row:1;position:sticky;left:0;z-index:3;background:var(--surface-2);border-right:1px solid var(--border-strong);padding:var(--s1) var(--s3);display:flex;flex-direction:column;justify-content:center;line-height:1.2;overflow:hidden}
 .cal-name b{font-family:var(--serif);font-size:16px}.cal-name small{color:var(--text-3);white-space:nowrap}
 .cal-day{grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--text-2);border-left:1px solid var(--border);line-height:1.2}
@@ -346,6 +351,12 @@ button.cal-cell:hover,button.cal-cell:focus-visible{background:var(--navy-100);c
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s4);margin-top:var(--s2)}
 .span2{grid-column:1/-1}
 .form-grid .notice{margin:0}
+.form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.field .override{display:flex;gap:var(--s2);align-items:center;min-height:var(--touch);cursor:pointer;font-size:13px}
+.field .override span{margin:0;font-weight:400}
+.field.inherit .origin{margin-top:0}
+.field.inherit.own .origin,.own-mark{color:var(--gold-600);font-weight:600}
+.hint.span2{margin:0}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .menu-pop{position:fixed;z-index:150;min-width:240px;max-width:320px;max-height:70vh;overflow:auto;padding:6px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r2);box-shadow:var(--shadow-lg)}
 .menu-item{display:flex;gap:var(--s3);align-items:center;width:100%;min-height:var(--touch);padding:var(--s2) var(--s3);border:0;border-radius:var(--r1);background:none;text-align:left;cursor:pointer}
@@ -407,7 +418,8 @@ button.cal-cell:hover,button.cal-cell:focus-visible{background:var(--navy-100);c
 }
 @media (max-width:560px){
   .kpis,.kpis.five,.kpis.three{grid-template-columns:1fr;grid-auto-rows:116px}
-  .form-grid,.figures{grid-template-columns:1fr}
+  .form-grid,.form-grid.three,.figures{grid-template-columns:1fr}
+  .rack{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
   .toolbar,.toolbar select,.searchbox{width:100%}
   .card-actions .btn:not(.btn-more) .ic{display:none}
   .modal-backdrop{padding:var(--s2)}

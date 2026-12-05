@@ -28,12 +28,12 @@ function reservationForm(opts) {
     <div class="span2">${field({ label: 'Habitación *', control: pick('habitacionId', hItems, r ? r.habitacionId : o.habitacionId) })}</div>
     ${field({ label: 'Fecha de entrada *', control: dateInput('entrada', entrada) })}
     ${field({ label: 'Fecha de salida *', control: dateInput('salida', salida) })}
-    ${field({ label: 'Número de huéspedes *', control: input('numHuespedes', r ? r.numHuespedes : o.huespedes || 1, 'type="number" min="1" max="255"') })}
+    ${field({ label: 'Número de huéspedes *', control: input('numHuespedes', r ? r.numHuespedes : o.huespedes || 1, `type="number" min="1" max="${db.settings.capacidad.capacidadMaxima}"`) })}
     ${field({ label: 'Acompañantes (uno por línea)', control: `<textarea name="acompanantes" rows="2">${esc(r ? r.acompanantes.join('\n') : '')}</textarea>`, hint: 'Nombre y documento de quienes acompañan al titular.' })}
     <div class="span2">${field({ label: 'Observaciones', control: `<textarea name="observaciones" rows="2" maxlength="300">${esc(r ? r.observaciones : '')}</textarea>` })}</div>
-    ${r ? '' : field({ label: 'Anticipo (opcional, COP)', control: input('anticipo', '', 'type="number" min="0" step="0.01"') }) + field({ label: 'Método del anticipo', control: select('metodoAnticipo', [['', 'Sin anticipo'], ...GC.config.METODOS_PAGO.map(m => [m, m])], '') })}
+    ${r ? '' : field({ label: 'Anticipo (opcional, COP)', control: ui.moneyInput('anticipo', '') }) + field({ label: 'Método del anticipo', control: select('metodoAnticipo', [['', 'Sin anticipo'], ...GC.config.METODOS_PAGO.map(m => [m, m])], '') })}
   </div><div class="quote" id="resQuote" aria-live="polite"></div>`;
-  const data = f => ({ huespedId: picked(f.huespedId, gItems), habitacionId: picked(f.habitacionId, hItems), entrada: f.entrada.value, salida: f.salida.value, numHuespedes: f.numHuespedes.value, acompanantes: f.acompanantes.value, observaciones: f.observaciones.value, anticipo: f.anticipo ? f.anticipo.value : 0, metodoAnticipo: f.metodoAnticipo ? f.metodoAnticipo.value : '' });
+  const data = f => ({ huespedId: picked(f.huespedId, gItems), habitacionId: picked(f.habitacionId, hItems), entrada: f.entrada.value, salida: f.salida.value, numHuespedes: f.numHuespedes.value, acompanantes: f.acompanantes.value, observaciones: f.observaciones.value, anticipo: f.anticipo ? ui.amount(f.anticipo) || 0 : 0, metodoAnticipo: f.metodoAnticipo ? f.metodoAnticipo.value : '' });
   ui.openModal({
     title: r ? `Editar reserva ${V.code(r)}` : 'Nueva reserva', body, wide: true,
     validate: f => V.validate(GC.repo.db, data(f), o.id),
@@ -93,10 +93,11 @@ function rowFor(db, r) {
 function render() {
   const db = GC.repo.db, f = ui.state.resFilter;
   const list = db.reservations.filter(r => f === 'Todas' || (f === 'Vencidas' ? V.isExpired(r) : r.estado === f)).sort((a, b) => b.entrada.localeCompare(a.entrada) || b.id - a.id);
+  const page = ui.paginate('reservations', list);
   return `<div class="view-head"><p class="lead">${plural(list.length, 'reserva', 'reservas')}</p><div class="toolbar">
     <select data-state="resFilter" aria-label="Filtrar reservas por estado">${ui.options([['Todas', 'Todos los estados'], ...V.STATES.map(s => [s, s]), ['Vencidas', 'Vencidas']], f)}</select>
     ${btn({ act: 'res.new', label: 'Nueva reserva', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
-    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Reserva' }, { h: 'Hab.' }, { h: 'Fechas' }, { h: 'Noches', num: true }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: list.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}`;
+    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Reserva' }, { h: 'Hab.' }, { h: 'Fechas' }, { h: 'Noches', num: true }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: page.items.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}${page.nav}`;
 }
 
 Object.assign(ui, { reservationForm, reservationDetail: detail, quoteHTML });

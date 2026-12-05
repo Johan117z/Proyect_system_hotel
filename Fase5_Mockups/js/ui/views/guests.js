@@ -44,7 +44,8 @@ action('guest.delete', 'guests.deactivate', id => ui.confirmModal({ title: 'Elim
 
 function results() {
   const db = GC.repo.db, list = G.search(db, ui.state.guestQuery, ui.state.showInactiveGuests);
-  const rows = list.map(g => {
+  const page = ui.paginate('guests', list);
+  const rows = page.items.map(g => {
     const del = { act: 'guest.delete', id: g.id, label: 'Eliminar', icon: 'trash', danger: true, reason: G.deleteBlockReason(db, g.id) };
     const acts = g.activo === false
       ? btn({ act: 'guest.activate', id: g.id, label: 'Reactivar', icon: 'refresh' }) + ui.menu([del], `Más acciones de ${G.fullName(g)}`)
@@ -57,7 +58,7 @@ function results() {
       g.consentimiento ? fmtDate(g.consentimiento.fecha) : '<span class="small">Sin registro</span>', ui.rowActions(acts)] };
   });
   return `<p class="small" role="status">${plural(list.length, 'huésped encontrado', 'huéspedes encontrados')}</p>` +
-    ui.table({ label: 'Huéspedes', cols: [{ h: 'Huésped' }, { h: 'Documento' }, { h: 'Nacionalidad' }, { h: 'Contacto' }, { h: 'Consentimiento' }, { h: '', actions: true }], rows, empty: ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados' });
+    ui.table({ label: 'Huéspedes', cols: [{ h: 'Huésped' }, { h: 'Documento' }, { h: 'Nacionalidad' }, { h: 'Contacto' }, { h: 'Consentimiento' }, { h: '', actions: true }], rows, empty: ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados' }) + page.nav;
 }
 
 function render() {
@@ -68,6 +69,7 @@ function render() {
 document.addEventListener('input', e => {
   if (e.target.id !== 'guestSearch') return;
   ui.state.guestQuery = e.target.value;
+  ui.state.pages.guests = 1;
   ui.$('#guestResults').innerHTML = results();
 });
 
