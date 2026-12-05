@@ -801,7 +801,9 @@ function invoiceData(r) {
       servicios: services, serviciosTotal: Number(inv.additionalServices), total: Number(inv.totalAmount),
       fechaPago: pay ? pay.paidAt : null, pagoMetodo: pay ? pay.methodLabel : null };
   }
-  const rm = roomByNum(r.roomNumber), tarifa = rm ? Number(rm.pricePerNight) : 0, cargoExtra = rm ? Number(rm.extraServiceFee) : 0;
+  // RN-11: con check-in se usa el precio fijado; sin ingreso, el estimado con la tarifa vigente
+  const precio = r.nightRate != null ? r : roomByNum(r.roomNumber);
+  const tarifa = precio ? Number(r.nightRate ?? precio.pricePerNight) : 0, cargoExtra = precio ? Number(precio.extraServiceFee) : 0;
   const subtotal = round2(r.stayDays * tarifa), serviciosTotal = Number(r.servicesTotal);
   return { numero: null, fecha: todayISO(), estado: 'Sin emitir', huespedNombre: r.guestName, documento: r.guestDocument,
     habitacionNumero: r.roomNumber, habitacionTipo: TYPE_LABEL[r.roomType], checkIn: r.checkInDate, dias: r.stayDays,

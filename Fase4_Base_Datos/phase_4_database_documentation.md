@@ -62,11 +62,13 @@ Inheritance is mapped as a **single table**: `type` acts as the discriminator co
 | `check_in_date` | DATE | NOT NULL | Arrival date |
 | `check_out_date` | DATE | NOT NULL, > `check_in_date` | Departure date (exclusive) |
 | `status` | ENUM('PENDING','ACTIVE','COMPLETED','CANCELLED') | DEFAULT 'PENDING' | Lifecycle state |
+| `night_rate` | DECIMAL(10,2) | NULL until check-in; required for `ACTIVE` / `COMPLETED` | Nightly rate fixed at check-in (RN-11) |
+| `extra_service_fee` | DECIMAL(10,2) | NULL together with `night_rate` | Suite fee fixed at check-in (RN-11) |
 | `created_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Creation date |
 
 Index `ix_reservations_overlap (room_id, status, check_in_date, check_out_date)` supports the RN-05 / RN-07 overlap query.
 
-Triggers `trg_reservations_no_overlap_insert` and `trg_reservations_no_overlap_update` reject overlapping `PENDING` / `ACTIVE` reservations of the same room (RN-05); the update trigger also rejects `COMPLETED` without a paid invoice (RN-09). The triggers do not lock rows; the REST API covers concurrent reservations with the `code_sequences` lock (below).
+Triggers `trg_reservations_no_overlap_insert` and `trg_reservations_no_overlap_update` reject overlapping `PENDING` / `ACTIVE` reservations of the same room (RN-05); the update trigger also rejects `COMPLETED` without a paid invoice (RN-09) and any change to the price fixed at check-in (RN-11). The triggers do not lock rows; the REST API covers concurrent reservations with the `code_sequences` lock (below).
 
 #### `code_sequences` — counter for the reservation code
 
@@ -104,7 +106,7 @@ Issued while the reservation is `ACTIVE`, before check-out.
 | `total_amount` | DECIMAL(12,2) | CHECK = days × rate + fee + services | Total (COP), RN-11 |
 | `issue_date` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Issue timestamp |
 
-Triggers `trg_invoices_no_update` and `trg_invoices_no_delete` enforce **RN-12 (invoice immutability)**. `trg_invoices_active_stay` only allows invoicing an `ACTIVE` reservation (RF-14), with the nights of the reservation and the sum of its registered services (RN-11).
+Triggers `trg_invoices_no_update` and `trg_invoices_no_delete` enforce **RN-12 (invoice immutability)**. `trg_invoices_active_stay` only allows invoicing an `ACTIVE` reservation (RF-14), with the nights and the price fixed at check-in of the reservation and the sum of its registered services (RN-11).
 
 ### 6. `payments` — class `Payment`, enum `PaymentMethod`
 
@@ -146,6 +148,7 @@ The history rows are inserted in the real order of the flow (stay `ACTIVE` → s
 | 2.1 | Seed dates relative to `CURDATE()` | The pending reservation no longer expires |
 | 2.1 | Rule codes renamed (`BR-xx` → `RN-xx`) | One rule list, as in the SRS v2.0 |
 | 2.2 | Added `code_sequences` | Concurrent reservations got duplicate codes (`count() + 1`) and could skip the overlap check |
+| 2.3 | Added `reservations.night_rate` and `reservations.extra_service_fee` with their CHECK and trigger rules | RN-11: the invoice charges the price agreed at check-in |
 
 ## 🚀 Deployment & Execution Instructions
 

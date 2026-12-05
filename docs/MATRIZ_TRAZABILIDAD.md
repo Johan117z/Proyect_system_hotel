@@ -53,7 +53,7 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | RN-08 | Check-in: reserva pendiente, dentro de su periodo, habitación disponible → Ocupada | `Reservation.checkIn` | — |
 | RN-09 | Check-out exige la cuenta saldada | `ReservationService.checkOut` | `payments`, `trg_payments_full_amount`, `trg_payments_no_update/delete`, `trg_reservations_no_overlap_update` (exige pago al completar) |
 | RN-10 | Después del check-out, habitación en Mantenimiento/Limpieza | `Reservation.checkOut` | `rooms.status` |
-| RN-11 | Total = noches × tarifa + cargo extra Suite (fijados en el check-in) + servicios | `Reservation.checkIn`, `Invoice`, `Room.calculatePrice` | `ck_invoices_total`, `trg_invoices_active_stay` |
+| RN-11 | Total = noches × tarifa + cargo extra Suite (fijados en el check-in) + servicios | `Reservation.checkIn`, `Invoice`, `Room.calculatePrice` | `reservations.night_rate` / `extra_service_fee` (API), `ck_reservations_price`, `ck_invoices_total`, `trg_invoices_active_stay` |
 | RN-12 | Factura inmutable y única por estadía | `Invoice` (campos `final`), `BillingService.generateInvoice`, `BillingService.addService` | `uq_invoices_reservation`, `trg_invoices_no_update/delete`, `trg_services_not_invoiced`, `trg_services_no_update/delete` |
 | RN-13 | No reservar en el pasado, a más de 2 años, por más de 365 noches ni en mantenimiento | `ReservationService.create`, `Room.isBookable` | — |
 | RN-14 | Cambio de tipo solo sin reservas pendientes o activas | `RoomService.changeType` | — |

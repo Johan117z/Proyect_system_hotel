@@ -61,6 +61,14 @@ public class Reservation {
     @Column(name = "status", nullable = false)
     private ReservationStatus status = ReservationStatus.PENDING;   // RF-09: estado inicial
 
+    /** RN-11: tarifa por noche fijada en el check-in; null mientras no haya ingreso. */
+    @Column(name = "night_rate", precision = 10, scale = 2)
+    private BigDecimal nightRate;
+
+    /** RN-11: cargo extra (suite) fijado en el check-in; null mientras no haya ingreso. */
+    @Column(name = "extra_service_fee", precision = 10, scale = 2)
+    private BigDecimal extraServiceFee;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -91,6 +99,7 @@ public class Reservation {
     /**
      * HU-12 / RN-08: solo una reserva PENDING, dentro de su periodo [entrada, salida)
      * y con la habitación disponible. La reserva pasa a ACTIVE y la habitación a OCCUPIED.
+     * RN-11: la tarifa y el cargo extra quedan fijados aquí; un cambio posterior no afecta esta estadía.
      */
     public void checkIn(LocalDate today) {
         if (status != ReservationStatus.PENDING) {
@@ -109,6 +118,8 @@ public class Reservation {
             throw new BusinessRuleException("RN-08",
                     "La habitación " + room.getRoomNumber() + " no está disponible (" + room.getStatus() + ").");
         }
+        nightRate = room.getPricePerNight();
+        extraServiceFee = room.getExtraServiceFee();
         status = ReservationStatus.ACTIVE;
         room.changeStatus(RoomStatus.OCCUPIED);
     }
@@ -144,6 +155,14 @@ public class Reservation {
         }
     }
 
+    /** RN-11: noches × tarifa + cargo extra, con los valores fijados en el check-in. */
+    public BigDecimal getLodgingPrice() {
+        if (nightRate == null) {
+            throw new IllegalStateException("La reserva " + reservationCode + " no tiene tarifa fijada: falta el check-in.");
+        }
+        return nightRate.multiply(BigDecimal.valueOf(getStayDays())).add(extraServiceFee);
+    }
+
     public BigDecimal getServicesTotal() {
         return services.stream().map(AdditionalService::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -170,6 +189,14 @@ public class Reservation {
 
     public LocalDate getCheckOutDate() {
         return checkOutDate;
+    }
+
+    public BigDecimal getNightRate() {
+        return nightRate;
+    }
+
+    public BigDecimal getExtraServiceFee() {
+        return extraServiceFee;
     }
 
     public ReservationStatus getStatus() {

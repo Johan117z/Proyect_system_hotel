@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 
 /**
  * Factura de una estadía (HU-14) -> tabla invoices. Se emite con la reserva ACTIVE, antes del
- * check-out. Copia la tarifa y los cargos al emitirse y es inmutable (RN-12): @Immutable evita
+ * check-out. Usa la tarifa y el cargo extra fijados en el check-in (RN-11) y es inmutable (RN-12): @Immutable evita
  * cualquier UPDATE desde Hibernate y los triggers de la BD bloquean UPDATE y DELETE.
  */
 @Entity
@@ -55,15 +55,13 @@ public class Invoice {
     }
 
     private Invoice(Reservation reservation) {
-        Room room = reservation.getRoom();
-        long nights = reservation.getStayDays();
         this.reservation = reservation;
-        this.stayDays = Math.toIntExact(nights);
-        this.nightRate = room.getPricePerNight();
-        this.extraServiceFee = room.getExtraServiceFee();
+        this.stayDays = Math.toIntExact(reservation.getStayDays());
+        this.nightRate = reservation.getNightRate();
+        this.extraServiceFee = reservation.getExtraServiceFee();
         this.additionalServices = reservation.getServicesTotal();
         // RN-11: noches × tarifa + cargo extra (suite) + servicios adicionales (= CHECK ck_invoices_total)
-        this.totalAmount = room.calculatePrice(nights).add(additionalServices);
+        this.totalAmount = reservation.getLodgingPrice().add(additionalServices);
         this.issueDate = LocalDateTime.now();
     }
 
