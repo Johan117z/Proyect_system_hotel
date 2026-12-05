@@ -53,8 +53,13 @@ function render() {
     kpi({ icon: 'users', label: 'Huéspedes en casa', value: d.enCasa, sub: plural(GC.stays.active(db).length, 'estadía activa', 'estadías activas'), tip: D.enCasa }),
     kpi({ icon: 'arrowin', label: 'Llegadas de hoy', value: d.llegadas.length, sub: `${d.llegadas.filter(r => r.estado === 'Pendiente').length} por ingresar`, tip: D.llegadas }),
     kpi({ icon: 'arrowout', label: 'Salidas de hoy', value: d.salidas.length, sub: `${d.salidas.filter(s => s.estado === 'Activa').length} por salir`, tip: D.salidas }),
-    kpi({ icon: 'file', label: 'Saldo de facturas', value: money(d.porCobrar.facturas), money: true, sub: 'Por cobrar: facturado', tip: D.porCobrar }),
-    kpi({ icon: 'wallet', label: 'Cuentas abiertas', value: money(d.porCobrar.cuentas), money: true, sub: 'Por cobrar: sin facturar', tip: D.porCobrar }),
+    ...(d.dinero ? [
+      kpi({ icon: 'file', label: 'Saldo de facturas', value: money(d.dinero.saldo), money: true, sub: 'Por cobrar: facturado', tip: D.saldo }),
+      kpi({ icon: 'wallet', label: 'Cuentas abiertas', value: money(d.dinero.cuentas), money: true, sub: 'Por cobrar: sin facturar', tip: D.cuentas })
+    ] : [
+      kpi({ icon: 'wallet', label: 'Recibido en su turno', value: money(d.turno.recibido), money: true, sub: plural(d.turno.pagos.length, 'movimiento hoy', 'movimientos hoy'), tip: D.turno }),
+      kpi({ icon: 'file', label: 'Sus facturas de hoy', value: d.turno.facturas.length, sub: 'emitidas por usted', tip: 'Facturas que usted emitió hoy.' })
+    ]),
     kpi({ icon: 'sparkle', label: 'Limpieza y mantenimiento', value: `${d.limpieza} / ${d.mantenimiento}`, sub: 'limpieza / mantenimiento', tip: 'Habitaciones en limpieza y en mantenimiento hoy.' })
   ].join('');
   const arrivals = d.llegadas.map(r => `<li><div><b>${esc(GC.guests.name(db, r.huespedId))}</b><span class="small">Hab. ${esc(db.rooms.find(x => x.id === r.habitacionId).numero)} · ${GC.reservations.code(r)}</span></div>

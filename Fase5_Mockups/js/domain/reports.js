@@ -21,23 +21,24 @@ function validateRange(desde, hasta) {
   return e;
 }
 
-// Rango con ambas fechas incluidas
+// Rango con ambas fechas incluidas. Facturado, recaudado y saldo se refieren a las facturas EMITIDAS en el rango
+// (mismo cálculo que Facturación); "pagos" es el dinero que entró en cada fecha.
 function range(desde, hasta) {
   GC.auth.require('reports.full');
   GC.rules.throwFirst(validateRange(desde, hasta));
-  const db = GC.repo.db, vigentes = db.invoices.filter(i => !i.anulacion), inRange = f => f >= desde && f <= hasta;
-  const dias = dateRange(desde, addDays(hasta, 1)).map(f => Object.assign(GC.metrics.occupancyOn(db, f), {
-    facturado: sum(vigentes.filter(i => i.fecha === f), i => i.total),
-    recaudado: sum(db.payments.filter(p => p.fecha === f), p => p.monto)
-  }));
+  const db = GC.repo.db, inRange = f => f >= desde && f <= hasta;
+  const dias = dateRange(desde, addDays(hasta, 1)).map(f => {
+    const t = GC.billing.invoiceTotals(db, db.invoices.filter(i => i.fecha === f));
+    return Object.assign(GC.metrics.occupancyOn(db, f), { facturado: t.facturado, recaudado: t.recaudado, saldo: t.saldo, pagos: sum(db.payments.filter(p => p.fecha === f), p => p.monto) });
+  });
   const nochesOcupadas = sum(dias, d => d.ocupadas), nochesDisponibles = sum(dias, d => d.operativas);
   const pagos = db.payments.filter(p => inRange(p.fecha));
-  return {
+  return Object.assign(GC.billing.invoiceTotals(db, db.invoices.filter(i => inRange(i.fecha))), {
     desde, hasta, dias, nochesOcupadas, nochesDisponibles,
     ocupacion: nochesDisponibles ? Math.round(nochesOcupadas / nochesDisponibles * 100) : 0,
-    facturado: sum(dias, d => d.facturado), recaudado: sum(dias, d => d.recaudado),
+    pagos: sum(pagos, p => p.monto), anticipos: GC.billing.unapplied(db),
     porMetodo: GC.config.METODOS_PAGO.map(m => ({ metodo: m, valor: sum(pagos.filter(p => p.metodo === m), p => p.monto) }))
-  };
+  });
 }
 
 // Neutraliza fórmulas al abrir el archivo en una hoja de cálculo
@@ -51,9 +52,9 @@ function csv(desde, hasta) {
   const r = range(desde, hasta);
   command('reports.full', db => audit(db, 'Exportar', 'Reporte', `${desde} a ${hasta}`));
   assert(r.dias.length > 0, 'No hay datos para exportar');
-  return toCSV([['Fecha', 'Habitaciones ocupadas', 'Habitaciones operativas', 'Ocupación %', 'Facturado COP', 'Recaudado COP'],
-    ...r.dias.map(d => [d.fecha, d.ocupadas, d.operativas, d.porcentaje, d.facturado, d.recaudado]),
-    ['Total', r.nochesOcupadas, r.nochesDisponibles, r.ocupacion, r.facturado, r.recaudado]]);
+  return toCSV([['Fecha', 'Habitaciones ocupadas', 'Habitaciones operativas', 'Ocupación %', 'Facturado COP', 'Recaudado en facturas COP', 'Saldo de facturas COP', 'Pagos recibidos COP'],
+    ...r.dias.map(d => [d.fecha, d.ocupadas, d.operativas, d.porcentaje, d.facturado, d.recaudado, d.saldo, d.pagos]),
+    ['Total', r.nochesOcupadas, r.nochesDisponibles, r.ocupacion, r.facturado, r.recaudado, r.saldo, r.pagos]]);
 }
 
 GC.reports = { today, validateRange, range, toCSV, csv };

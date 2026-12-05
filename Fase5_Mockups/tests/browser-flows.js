@@ -53,6 +53,89 @@ const limits = {
   }
 };
 
-module.exports = [limits, ...layout('admin'), ...layout('recepcion')];
+const money = {
+  name: 'bloque B · recepción sin totales, dinero cuadrado, solape y auditoría en pantalla',
+  async run(page) {
+    await page.size(1280, 800); await page.fresh('recepcion');
+    const a = await inPage(page, `
+      const banned = /Facturado|Recaudado en facturas|Anulado|Saldo de facturas|Cuentas abiertas|Anticipos sin facturar/;
+      for (const v of ['panel', 'facturacion', 'reportes']) { GC.ui.go(v); check(!banned.test($$('#view .kpi').map(k => k.innerText).join(' ')), 'recepción ve totales en ' + v); }
+      GC.ui.go('facturacion'); check($$('#view tbody tr').length === 2, 'recepción debe ver solo sus 2 facturas: ' + $$('#view tbody tr').length);
+    `);
+    await page.fresh('admin');
+    const b = await inPage(page, `
+      GC.ui.go('facturacion');
+      const value = label => GC.util.parseMoney($$('#view .kpi').find(k => k.querySelector('.lbl').textContent === label).querySelector('.val').textContent);
+      check(value('Facturado') - value('Recaudado en facturas') === value('Saldo de facturas'), 'no cuadra Facturación');
+      const saldo = value('Saldo de facturas');
+      GC.ui.go('panel'); check(value('Saldo de facturas') === saldo, 'el panel difiere de Facturación');
+      GC.ui.go('estadias'); check(/Saldo a hoy/.test($('.stay-card').innerText) && /Saldo a la salida/.test($('.stay-card').innerText), 'faltan los dos saldos');
+      GC.ui.go('reservas'); $('[data-act="res.new"]').click(); const f = $('#modalForm'), db = GC.repo.db, today = GC.clock.today();
+      const guest = [...$('#huespedIdList').options].find(o => /1076543210/.test(o.value)).value, room = [...$('#habitacionIdList').options].find(o => /Hab. 106/.test(o.value)).value;
+      type(f.huespedId, guest); type(f.habitacionId, room); type(f.entrada, GC.util.addDays(today, 1)); type(f.salida, GC.util.addDays(today, 2));
+      check(!$('#overlapBox').hidden, 'no avisa el solape');
+      const n = db.reservations.length; f.requestSubmit(); check(GC.repo.db.reservations.length === n, 'guardó sin confirmar');
+      f.confirmaSolape.click(); f.requestSubmit(); await wait(100); check(GC.repo.db.reservations.length === n + 1, 'no guardó tras confirmar');
+      GC.ui.go('auditoria'); type($('[data-state="auditAction"]'), 'Crear'); check($$('#view tbody tr').length > 0, 'filtro de auditoría');
+    `);
+    return a.concat(b);
+  }
+};
+
+const ux = {
+  name: 'bloque B · texto neutro, validación, pago dividido, alta de titular, menú, gráficos y login',
+  async run(page) {
+    await page.size(1280, 800); await page.fresh();
+    const a = await inPage(page, `
+      const u = $('#loginUser').getBoundingClientRect(), k = $('#loginPass').getBoundingClientRect(), eye = $('#togglePass').getBoundingClientRect();
+      check(Math.abs(u.width - k.width) < 1, 'la clave debe tener el ancho de usuario: ' + u.width + ' / ' + k.width);
+      check(eye.right <= k.right + 1 && eye.left >= k.left, 'el ojo debe estar dentro del campo');
+    `);
+    await page.fresh('admin');
+    const b = await inPage(page, `
+      const cut = () => { const n = $('#nav'); return n.scrollHeight - n.clientHeight; };
+      check(cut() <= 1 && $$('#nav .nav-group[hidden]').length === 0, 'a 800 px el menú debe verse completo: ' + cut());
+      for (const v of GC.ui.visibleViews()) { GC.ui.go(v); check(!/Citar fuente/i.test($('#view').innerText), 'marca de cita visible en ' + v); }
+      GC.ui.go('huespedes'); $('[data-act="guest.new"]').click();
+      check($$('.field-err').every(e => !e.textContent), 'valida al abrir');
+      $('#modalForm [data-modal-cancel].btn').focus(); check($$('.field-err').every(e => !e.textContent), 'valida al ir a cancelar');
+      $('#modalForm').nombre.focus(); $('#modalForm').apellido.focus(); check($$('.field-err').some(e => e.textContent), 'no valida al salir del campo');
+      GC.ui.closeModal();
+      GC.ui.go('reservas'); $('[data-act="res.new"]').click(); const f = $('#modalForm');
+      type(f.huespedId, 'zzzz'); check(/Sin coincidencias/.test($('#noMatch').textContent), 'sin aviso de búsqueda vacía');
+      f.huespedId.focus(); $('#newGuestBtn').click();
+      check(!f.huespedId.closest('.field').classList.contains('bad'), 'abrir el alta no debe marcar el titular');
+      const set = (k, v) => type(f.elements['ng_' + k], v);
+      set('nombre', 'Prueba'); set('apellido', 'Ficticia'); set('documento', '1999000111'); set('telefono', '3000000000'); set('email', 'prueba@example.com'); f.ng_consentimiento.click();
+      const n = GC.repo.db.reservations.length; $('#ngSave').click();
+      check(/1999000111/.test(f.huespedId.value) && $('#newGuest').hidden && GC.repo.db.reservations.length === n, 'el alta de titular no quedó seleccionada');
+      check(!!$('.modal'), 'el modal se cerró'); GC.ui.closeModal();
+      $('[data-quickf="proximas"]').click(); check($$('#view tbody tr').length > 0 && !/En estadía|Finalizada/.test($('#view tbody').innerText), 'filtro Próximas');
+      const sizes = new Set(); $('[data-quickf=""]').click(); $$('#view tbody [data-menu]').forEach(x => sizes.add(GC.ui.menus.get(x.dataset.menu).length));
+      check(sizes.size === 1 && $$('#view tbody [data-menu]').length === $$('#view tbody tr').length, 'acciones distintas entre filas');
+      GC.ui.go('estadias'); const blocked = $$('#view [data-act="stay.checkin"][aria-disabled]'); check(blocked.every(x => x.dataset.tip), 'check-in bloqueado sin motivo');
+      $('[data-act="stay.checkout"]').click(); const c = $('#modalForm');
+      check(!c.querySelector('select[name=metodo]') && $$('.segmented [data-method]').length === 3, 'faltan los botones de método');
+      $('[data-method="0"]').click(); const total = GC.util.parseMoney(c.pago_0.value); check(total > 0, 'un método debe tomar todo el saldo');
+      $('[data-method="1"]').click(); type(c.pago_0, '100000'); check(GC.util.parseMoney(c.pago_1.value) === total - 100000, 'el segundo método no completa el saldo');
+      const pays = GC.repo.db.payments.length; if (c.politica) c.emitir.checked = true; c.requestSubmit(); await wait(150);
+      check(GC.repo.db.payments.length === pays + 2, 'no registró el pago dividido: ' + ($('#formError') ? $('#formError').textContent : ''));
+      GC.ui.closeModal(); GC.ui.go('reportes'); check(!!$('.stack') && $$('.stack-legend li').length === 3, 'falta la barra de recaudo');
+      GC.ui.go('panel'); check(/Escala del eje/.test($('#view').innerText), 'falta la escala del gráfico');
+    `);
+    const sizes = [[1280, 600], [1024, 600], [1024, 800]], c = [];
+    for (const [w, h] of sizes) {
+      await page.size(w, h); await page.fresh('admin');
+      c.push(...await inPage(page, `
+        await wait(100); const n = $('#nav'); check(n.scrollHeight - n.clientHeight <= 1, 'menú cortado a ${w}×${h}: ' + (n.scrollHeight - n.clientHeight));
+        if ($('#app').classList.contains('collapsed')) check($$('#sidebar .nav-item').filter(x => x.offsetParent).every(x => x.getAttribute('aria-label') && x.dataset.tip), 'menú contraído sin tooltip ${w}');
+        else { const s = $('[data-section="Administración"]'); s.click(); const g = $('[data-view="auditoria"]'); check(g && g.offsetParent && n.scrollHeight - n.clientHeight <= 1, 'al abrir Administración queda cortado'); }
+      `));
+    }
+    return a.concat(b, c);
+  }
+};
+
+module.exports = [money, ux, limits, ...layout('admin'), ...layout('recepcion')];
 module.exports.inPage = inPage;
 module.exports.layout = layout;

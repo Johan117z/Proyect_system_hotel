@@ -15,14 +15,14 @@ function pickStorage(name) {
 const local = pickStorage('localStorage');
 let cache = null;
 
-const isValid = s => !!s && s.version === 4 && Array.isArray(s.rooms) && Array.isArray(s.users) && !!s.settings;
+const isValid = s => !!s && s.version === 5 && Array.isArray(s.rooms) && Array.isArray(s.users) && !!s.settings;
 function readStored() {
   try { const s = JSON.parse(local.getItem(GC.config.STORAGE_KEY)); return isValid(s) ? s : null; } catch (e) { return null; }
 }
 function write(state) { try { local.setItem(GC.config.STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* almacenamiento lleno o bloqueado */ } }
 
 const emptyState = () => ({
-  version: 4,
+  version: 5,
   seq: {},
   rooms: [], guests: [], reservations: [], stays: [], invoices: [], payments: [], users: [], audit: [],
   settings: GC.defaultSettings()

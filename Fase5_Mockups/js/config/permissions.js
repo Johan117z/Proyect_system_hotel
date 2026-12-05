@@ -16,6 +16,7 @@ GC.PERMISSIONS = {
   'reservations.manage': { roles: [ADMIN, RECEPCION], label: 'Crear, editar y cancelar reservas' },
   'stays.operate':       { roles: [ADMIN, RECEPCION], label: 'Check-in, check-out y servicios' },
   'billing.operate':     { roles: [ADMIN, RECEPCION], label: 'Emitir facturas y registrar pagos' },
+  'billing.totals':      { roles: [ADMIN],            label: 'Ver totales de ingresos y saldos de todo el hotel' },
   'billing.void':        { roles: [ADMIN],            label: 'Anular servicios y facturas' },
   'users.manage':        { roles: [ADMIN],            label: 'Administrar usuarios' },
   'config.manage':       { roles: [ADMIN],            label: 'Tarifas y configuración' },

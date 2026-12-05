@@ -5,7 +5,9 @@
 'use strict';
 const GC = root.GC;
 const { addDays, parseDate, fmtDate, round2, money, plural, norm } = GC.util;
-const { assert, throwFirst, command, audit, find } = GC.rules;
+const { assert, throwFirst, command, audit, diff, change, find } = GC.rules;
+const AUDITED = [['tipo', 'Tipo'], ['capacidad', 'Capacidad'], ['tarifa', 'Tarifa por noche', money], ['cargoExtra', 'Cargo extra', money], ['cargoExtraConcepto', 'Concepto del cargo']];
+const maintText = m => `${fmtDate(m.desde)} a ${fmtDate(m.hasta)} · ${m.motivo}`;
 
 const typeOf = (db, nombre) => db.settings.tiposHabitacion.find(t => t.nombre === nombre);
 const maintCovers = (r, date) => !!r.mantenimiento && date >= r.mantenimiento.desde && date <= r.mantenimiento.hasta;
@@ -90,16 +92,17 @@ function save(data, id) {
       numero: String(d.numero).trim(), piso: Number(d.piso), tipo: d.tipo, capacidad: Number(d.capacidad),
       tarifa: round2(d.tarifa), cargoExtra: extra, cargoExtraConcepto: extra ? String(d.cargoExtraConcepto).trim() : '', propio: d.propio
     };
-    let r;
+    let r, cambios = [];
     if (id) {
       r = find(db, 'rooms', id, 'La habitación');
       assert(r.activo !== false, 'La habitación está desactivada; reactívela para editarla');
+      cambios = diff(r, fields, AUDITED);
       Object.assign(r, fields, { numero: r.numero, piso: r.piso });
     } else {
       r = Object.assign({ id: GC.repo.nextId(db, 'room'), estado: 'Disponible', mantenimiento: null, activo: true }, fields);
       db.rooms.push(r);
     }
-    audit(db, id ? 'Editar' : 'Crear', 'Habitación', `Hab. ${r.numero} · ${money(r.tarifa)} por noche`);
+    audit(db, id ? 'Editar' : 'Crear', 'Habitación', `Hab. ${r.numero} · ${money(r.tarifa)} por noche`, cambios);
     return r;
   });
 }
@@ -125,8 +128,9 @@ function setMaintenance(id, data) {
     const r = find(db, 'rooms', id, 'La habitación');
     assert(r.activo !== false, 'La habitación está desactivada');
     throwFirst(validateMaintenance(db, id, data));
+    const before = r.mantenimiento ? maintText(r.mantenimiento) : '—';
     r.mantenimiento = { desde: data.desde, hasta: data.hasta, motivo: String(data.motivo).trim() };
-    audit(db, 'Programar mantenimiento', 'Habitación', `Hab. ${r.numero} · ${fmtDate(data.desde)} a ${fmtDate(data.hasta)} · ${r.mantenimiento.motivo}`);
+    audit(db, 'Programar mantenimiento', 'Habitación', `Hab. ${r.numero}`, change('Mantenimiento', before, maintText(r.mantenimiento)));
   });
 }
 
@@ -134,10 +138,11 @@ function endMaintenance(id) {
   return command('rooms.manage', db => {
     const r = find(db, 'rooms', id, 'La habitación');
     assert(!!r.mantenimiento, 'La habitación no tiene mantenimiento programado');
+    const before = maintText(r.mantenimiento), state = r.estado;
     // Si el trabajo ya había empezado, la habitación debe pasar por limpieza antes de usarse
     if (r.mantenimiento.desde <= GC.clock.today() && r.estado !== 'Ocupada') r.estado = 'Limpieza';
     r.mantenimiento = null;
-    audit(db, 'Finalizar mantenimiento', 'Habitación', `Hab. ${r.numero}`);
+    audit(db, 'Finalizar mantenimiento', 'Habitación', `Hab. ${r.numero}`, change('Mantenimiento', before, '—').concat(state === r.estado ? [] : change('Estado', state, r.estado)));
   });
 }
 
@@ -146,7 +151,7 @@ function markReady(id) {
     const r = find(db, 'rooms', id, 'La habitación');
     assert(r.activo !== false && statusToday(r) === 'Limpieza', 'Solo se puede marcar como lista una habitación en Limpieza');
     r.estado = 'Disponible';
-    audit(db, 'Marcar lista', 'Habitación', `Hab. ${r.numero}: Limpieza → Disponible`);
+    audit(db, 'Marcar lista', 'Habitación', `Hab. ${r.numero}`, change('Estado', 'Limpieza', 'Disponible'));
   });
 }
 
@@ -186,7 +191,7 @@ function setActive(id, active) {
     const r = find(db, 'rooms', id, 'La habitación');
     if (!active) { const why = deactivateBlockReason(db, id); assert(!why, why); }
     r.activo = active;
-    audit(db, active ? 'Reactivar' : 'Desactivar', 'Habitación', `Hab. ${r.numero}`);
+    audit(db, active ? 'Reactivar' : 'Desactivar', 'Habitación', `Hab. ${r.numero}`, change('Activa', active ? 'No' : 'Sí', active ? 'Sí' : 'No'));
   });
 }
 

@@ -12,28 +12,65 @@ const SIDEBAR_KEY = 'gc_sidebar_collapsed';
 const wide = () => window.matchMedia('(min-width:1280px)').matches;
 const phone = () => window.matchMedia('(max-width:767px)').matches;
 // >= 1280 px: según la preferencia guardada; 768-1279: siempre iconos; < 768: menú deslizante
+const isCollapsed = () => $('#app').classList.contains('collapsed');
 function applyShell() {
   const collapsed = !phone() && (!wide() || GC.repo.localStorage.getItem(SIDEBAR_KEY) === '1');
   $('#app').classList.toggle('collapsed', collapsed);
   if (!phone()) $('#app').classList.remove('nav-open');
-  const b = $('#collapseBtn');
-  b.innerHTML = `<span class="nav-ico">${ui.ico('panel', 18)}</span><span class="nav-label">${collapsed ? 'Expandir menú' : 'Contraer menú'}</span>`;
-  b.title = collapsed ? 'Expandir menú' : 'Contraer menú';
+  const b = $('#collapseBtn'), label = collapsed ? 'Expandir menú' : 'Contraer menú';
+  b.innerHTML = `<span class="nav-ico">${ui.ico('panel', 18)}</span><span class="nav-label">${label}</span>`;
   b.setAttribute('aria-pressed', collapsed);
+  nameItem(b, label);
+  if (GC.auth.user()) renderNav();
+}
+// Con el menú contraído solo se ve el icono: el nombre va como etiqueta accesible y como tooltip
+function nameItem(el, label) {
+  if (isCollapsed()) { el.setAttribute('aria-label', label); el.dataset.tip = label; }
+  else { el.removeAttribute('aria-label'); delete el.dataset.tip; }
 }
 function setDrawer(open) {
   $('#app').classList.toggle('nav-open', open);
   $('#menuBtn').setAttribute('aria-expanded', open);
 }
-function renderNav() {
-  let section = '';
-  $('#nav').innerHTML = visibleViews().map(k => {
-    const v = ui.views[k], on = ui.state.view === k, head = v.section !== section ? `<p class="nav-section">${section = v.section}</p>` : '';
-    return `${head}<button type="button" class="nav-item${on ? ' active' : ''}" data-view="${k}"${on ? ' aria-current="page"' : ''} title="${v.title}"><span class="nav-ico">${ui.ico(v.icon, 19)}</span><span class="nav-label">${v.title}</span></button>`;
+/* Secciones plegables: lo que elija el usuario manda; las demás se pliegan solas (de abajo hacia arriba)
+   cuando la pantalla es tan baja que algún ítem quedaría cortado. */
+const sectionChoice = {};
+function navHTML(closed) {
+  const views = visibleViews(), sections = [...new Set(views.map(k => ui.views[k].section))], icons = isCollapsed();
+  return sections.map((section, n) => {
+    const shut = !icons && closed.has(section);
+    const items = views.filter(k => ui.views[k].section === section).map(k => {
+      const v = ui.views[k], on = ui.state.view === k;
+      return `<button type="button" class="nav-item${on ? ' active' : ''}" data-view="${k}"${on ? ' aria-current="page"' : ''}><span class="nav-ico">${ui.ico(v.icon, 19)}</span><span class="nav-label">${v.title}</span></button>`;
+    }).join('');
+    const head = section === 'Inicio' ? '' : `<button type="button" class="nav-section" data-section="${section}" aria-expanded="${!shut}" aria-controls="navSec${n}"><span>${section}</span>${ui.ico('right', 13)}</button>`;
+    return `${head}<div class="nav-group" id="navSec${n}"${shut ? ' hidden' : ''}>${items}</div>`;
   }).join('');
-  $('#sideFoot').innerHTML = GC.config.DEMO_MODE && GC.auth.can('demo.reset')
-    ? `<button type="button" class="nav-item" data-act="demo.reset" title="Restablecer demo"><span class="nav-ico">${ui.ico('refresh', 18)}</span><span class="nav-label">Restablecer demo <em class="tag-demo">DEMO</em></span></button>` : '';
 }
+function renderNav() {
+  const nav = $('#nav'), focused = nav.contains(document.activeElement) ? document.activeElement : null;
+  const key = focused && (focused.dataset.view ? `[data-view="${focused.dataset.view}"]` : `[data-section="${focused.dataset.section}"]`);
+  $('#sideFoot').innerHTML = GC.config.DEMO_MODE && GC.auth.can('demo.reset')
+    ? `<button type="button" class="nav-item" data-act="demo.reset"><span class="nav-ico">${ui.ico('refresh', 18)}</span><span class="nav-label">Restablecer <em class="tag-demo">DEMO</em></span></button>` : '';
+  const views = visibleViews(), current = ui.views[ui.state.view].section;
+  const sections = [...new Set(views.map(k => ui.views[k].section))];
+  const closed = new Set(sections.filter(s => sectionChoice[s] === false));
+  nav.innerHTML = navHTML(closed);
+  const auto = sections.filter(s => s !== current && sectionChoice[s] === undefined).reverse();
+  while (!isCollapsed() && auto.length && nav.clientHeight && nav.scrollHeight > nav.clientHeight + 1) { closed.add(auto.shift()); nav.innerHTML = navHTML(closed); }
+  nav.querySelectorAll('[data-view]').forEach(b => nameItem(b, ui.views[b.dataset.view].title));
+  const demo = $('#sideFoot [data-act]');
+  if (demo) { nameItem(demo, 'Restablecer demo'); if (!isCollapsed()) demo.dataset.tip = 'Restablecer los datos de demostración'; }
+  // Junto al botón de la demo, "Contraer menú" queda solo como icono: lleva tooltip
+  const toggle = $('#collapseBtn');
+  if (!isCollapsed()) { if (demo) toggle.dataset.tip = 'Contraer menú'; else delete toggle.dataset.tip; }
+  if (key && nav.querySelector(key)) nav.querySelector(key).focus({ preventScroll: true });
+}
+function toggleSection(button) {
+  sectionChoice[button.dataset.section] = button.getAttribute('aria-expanded') !== 'true';
+  renderNav();
+}
+window.addEventListener('resize', () => { if (GC.auth.user() && !$('#app').hidden) renderNav(); });
 function renderUser() {
   const u = GC.auth.user();
   $('#userName').textContent = u.nombre;
@@ -121,7 +158,7 @@ function showApp(opts) {
 }
 function logout(reason) {
   GC.auth.end(reason);
-  Object.assign(ui.state, { view: 'panel', avail: null, report: null, calStart: null, guestQuery: '', auditQuery: '' });
+  Object.assign(ui.state, { view: 'panel', avail: null, report: null, calStart: null, guestQuery: '', auditQuery: '', auditUser: '', auditAction: '', auditFrom: '', auditTo: '', pages: {} });
   showLogin();
 }
 Object.assign(ui, { showLogin, showApp, logout });
@@ -138,7 +175,7 @@ function start() {
   ui.initLogin();
   $('#logoutBtn').innerHTML = `${ui.ico('logout', 16)}<span>Salir</span>`;
   $('#logoutBtn').addEventListener('click', () => { logout(); ui.toast('Sesión cerrada', 'info'); });
-  $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
+  $('#nav').addEventListener('click', e => { const s = e.target.closest('[data-section]'); if (s) return toggleSection(s); const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
   $('#menuBtn').innerHTML = ui.ico('menu', 20);
   $('#menuBtn').addEventListener('click', () => { const open = !$('#app').classList.contains('nav-open'); setDrawer(open); if (open) setTimeout(() => { const f = $('#nav button'); if (f) f.focus(); }, 200); });
   $('#scrim').addEventListener('click', () => setDrawer(false));

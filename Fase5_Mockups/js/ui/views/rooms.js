@@ -84,18 +84,18 @@ action('room.deactivate', 'rooms.manage', id => { const r = GC.repo.db.rooms.fin
 action('room.activate', 'rooms.manage', id => ui.attempt(() => R.setActive(id, true), 'Habitación reactivada'));
 action('room.delete', 'rooms.manage', id => { const r = GC.repo.db.rooms.find(x => x.id === id); ui.confirmModal({ title: 'Eliminar habitación', message: `La habitación <b>${esc(r.numero)}</b> no tiene registros asociados. Se eliminará de forma definitiva.`, confirmLabel: 'Eliminar', danger: true, onConfirm: () => ui.submit(() => R.remove(id), `Habitación ${r.numero} eliminada`) }); });
 
+// Misma estructura en todas las filas: "Editar" a la vista y el resto en el menú, con el motivo si no aplica
 function actions(db, r) {
-  if (r.activo === false) return btn({ act: 'room.activate', id: r.id, label: 'Reactivar', icon: 'refresh' }) +
-    menu([{ act: 'room.delete', id: r.id, label: 'Eliminar', icon: 'trash', danger: true, reason: R.deleteBlockReason(db, r.id) }], `Más acciones de la habitación ${r.numero}`);
-  const cleaning = R.statusToday(r) === 'Limpieza';
-  const primary = cleaning ? btn({ act: 'room.ready', id: r.id, label: 'Marcar lista', icon: 'check', variant: 'success' }) : btn({ act: 'room.edit', id: r.id, label: 'Editar', icon: 'edit' });
-  return primary + menu([
-    cleaning && { act: 'room.edit', id: r.id, label: 'Editar', icon: 'edit' },
-    { act: 'room.maint', id: r.id, label: r.mantenimiento ? 'Cambiar mantenimiento' : 'Programar mantenimiento', icon: 'wrench' },
-    r.mantenimiento && { act: 'room.maintEnd', id: r.id, label: 'Finalizar mantenimiento', icon: 'check' },
-    { act: 'room.deactivate', id: r.id, label: 'Desactivar', icon: 'power', reason: R.deactivateBlockReason(db, r.id) },
+  const off = r.activo === false, st = off ? '' : R.statusToday(r);
+  const asleep = off ? 'Reactive la habitación primero' : '';
+  const items = [
+    off ? { act: 'room.activate', id: r.id, label: 'Reactivar', icon: 'refresh' } : { act: 'room.ready', id: r.id, label: 'Marcar lista', icon: 'check', reason: st === 'Limpieza' ? '' : 'Solo aplica a una habitación en Limpieza' },
+    { act: 'room.maint', id: r.id, label: r.mantenimiento ? 'Cambiar mantenimiento' : 'Programar mantenimiento', icon: 'wrench', reason: asleep },
+    { act: 'room.maintEnd', id: r.id, label: 'Finalizar mantenimiento', icon: 'check', reason: asleep || (r.mantenimiento ? '' : 'No tiene mantenimiento programado') },
+    { act: 'room.deactivate', id: r.id, label: 'Desactivar', icon: 'power', reason: off ? 'Ya está desactivada' : R.deactivateBlockReason(db, r.id) },
     { act: 'room.delete', id: r.id, label: 'Eliminar', icon: 'trash', danger: true, reason: R.deleteBlockReason(db, r.id) }
-  ], `Más acciones de la habitación ${r.numero}`);
+  ];
+  return btn({ act: 'room.edit', id: r.id, label: 'Editar', icon: 'edit', reason: asleep }) + menu(items, `Más acciones de la habitación ${r.numero}`);
 }
 
 function render() {
@@ -108,7 +108,7 @@ function render() {
     const m = r.mantenimiento && r.mantenimiento.hasta >= GC.clock.today() ? `<div class="small">Mantenimiento ${fmtDate(r.mantenimiento.desde)} a ${fmtDate(r.mantenimiento.hasta)}: ${esc(r.mantenimiento.motivo)}</div>` : '';
     return { cls: r.activo === false ? 'inactive' : '', cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">Piso ${r.piso}</div>`,
       `${esc(r.tipo)}<div class="small">Capacidad: ${r.capacidad}</div>${own(r, 'capacidad')}`, money(r.tarifa) + own(r, 'tarifa'),
-      r.cargoExtra ? `${money(r.cargoExtra)}<div class="small">por estadía</div>${own(r, 'cargoExtra')}` : '—', badge(st) + m, ui.rowActions(actions(db, r))] };
+      r.cargoExtra ? `${money(r.cargoExtra)}<div class="small">por estadía</div>${own(r, 'cargoExtra')}` : '—', badge(st) + (st === 'Limpieza' ? `<div class="state-action">${btn({ act: 'room.ready', id: r.id, label: 'Marcar lista', icon: 'check', variant: 'success' })}</div>` : '') + m, ui.rowActions(actions(db, r))] };
   });
   const floorsUsed = [...new Set(all.map(r => r.piso))].sort((a, b) => a - b);
   return `<div class="view-head"><p class="lead">${plural(list.length, 'habitación', 'habitaciones')} · ${plural(R.active(db).length, 'activa', 'activas')} en el hotel</p>

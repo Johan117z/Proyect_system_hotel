@@ -42,6 +42,7 @@ async function launch() {
   };
   const send = (method, params) => new Promise((ok, fail) => { const id = ++seq; pending.set(id, { ok, fail }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
   await send('Page.enable'); await send('Runtime.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // sin ventana, los eventos de foco también deben ocurrir
 
   const page = {
     errors,

@@ -3,7 +3,8 @@
 'use strict';
 const GC = root.GC;
 const { round2, money, norm, clone } = GC.util;
-const { assert, throwFirst, command, audit, find } = GC.rules;
+const { assert, throwFirst, command, audit, diff, change, find } = GC.rules;
+const yesNo = active => change('Activo', active ? 'No' : 'Sí', active ? 'Sí' : 'No');
 
 /* ---------- Usuarios ---------- */
 function validateUser(db, d, id) {
@@ -26,10 +27,15 @@ function validateUser(db, d, id) {
 function saveUser(data, id) {
   return command('users.manage', db => {
     throwFirst(validateUser(db, data, id));
-    let u;
-    if (id) { u = find(db, 'users', id, 'El usuario'); u.nombre = data.nombre.trim(); u.role = data.role; if (data.pass) u.pass = data.pass; }
+    let u, cambios = [];
+    if (id) {
+      u = find(db, 'users', id, 'El usuario');
+      cambios = diff(u, { nombre: data.nombre.trim(), role: data.role }, [['nombre', 'Nombre'], ['role', 'Rol', x => GC.ROLES[x]]]);
+      if (data.pass) cambios = cambios.concat(change('Clave', '(oculta)', '(cambiada)'));
+      u.nombre = data.nombre.trim(); u.role = data.role; if (data.pass) u.pass = data.pass;
+    }
     else { u = { id: GC.repo.nextId(db, 'user'), user: data.user.trim().toLowerCase(), nombre: data.nombre.trim(), role: data.role, pass: data.pass, activo: true }; db.users.push(u); }
-    audit(db, id ? 'Editar' : 'Crear', 'Usuario', `${u.user} · ${GC.ROLES[u.role]}`);
+    audit(db, id ? 'Editar' : 'Crear', 'Usuario', `${u.user} · ${GC.ROLES[u.role]}`, cambios);
     return u;
   });
 }
@@ -44,7 +50,7 @@ function setUserActive(id, active) {
     const u = find(db, 'users', id, 'El usuario');
     if (!active) { const why = userBlockReason(db, id); assert(!why, why); }
     u.activo = active;
-    audit(db, active ? 'Reactivar' : 'Desactivar', 'Usuario', u.user);
+    audit(db, active ? 'Reactivar' : 'Desactivar', 'Usuario', u.user, yesNo(active));
   });
 }
 
@@ -77,8 +83,9 @@ function saveCapacity(d) {
   return command('config.manage', db => {
     throwFirst(validateCapacity(db, d));
     const next = { pisos: Number(d.pisos), habitacionesPorPiso: Number(d.habitacionesPorPiso), capacidadMaxima: Number(d.capacidadMaxima) };
+    const cambios = diff(db.settings.capacidad, next, Object.entries(LIMIT_TEXT).map(([k, v]) => [k, v[0]]));
     db.settings.capacidad = next;
-    audit(db, 'Editar', 'Configuración', 'Capacidad del hotel');
+    audit(db, 'Editar', 'Configuración', 'Capacidad del hotel', cambios);
     return next;
   });
 }
@@ -110,11 +117,12 @@ function saveType(data, original) {
     throwFirst(validateType(db, data, original));
     const extra = data.permiteCargoExtra ? round2(data.cargoExtra || 0) : 0;
     const fields = { capacidad: Number(data.capacidad), tarifa: round2(data.tarifa), permiteCargoExtra: !!data.permiteCargoExtra, cargoExtra: extra, cargoExtraConcepto: extra ? data.cargoExtraConcepto.trim() : '' };
-    let t;
+    let t, cambios = [];
     if (original) {
       t = GC.rooms.typeOf(db, original); assert(!!t, 'El tipo no existe');
       // Qué habitaciones heredan se decide ANTES de cambiar el tipo. Las estadías abiertas no cambian: su precio quedó congelado.
       const plan = db.rooms.filter(r => r.tipo === original).map(r => ({ r, own: GC.rooms.INHERITED.reduce((o, k) => (o[k] = !data.reemplazar && GC.rooms.isOwn(db, r, k), o), {}) }));
+      cambios = diff(t, fields, [['capacidad', 'Capacidad'], ['tarifa', 'Tarifa base', money], ['permiteCargoExtra', 'Admite cargo extra'], ['cargoExtra', 'Cargo extra', money], ['cargoExtraConcepto', 'Concepto']]);
       Object.assign(t, fields);
       plan.forEach(({ r, own }) => {
         if (!t.permiteCargoExtra) own.cargoExtra = false;
@@ -123,7 +131,7 @@ function saveType(data, original) {
         r.propio = own;
       });
     } else { t = Object.assign({ nombre: data.nombre.trim() }, fields); db.settings.tiposHabitacion.push(t); }
-    audit(db, original ? 'Editar' : 'Crear', 'Tipo de habitación', `${t.nombre} · ${money(t.tarifa)}${data.reemplazar ? ' · reemplazó valores propios' : ''}`);
+    audit(db, original ? 'Editar' : 'Crear', 'Tipo de habitación', `${t.nombre} · ${money(t.tarifa)}${data.reemplazar ? ' · reemplazó valores propios' : ''}`, cambios);
   });
 }
 function typeBlockReason(db, name) {
@@ -152,9 +160,10 @@ function saveTax(data, id) {
     throwFirst(validateTax(db, data));
     const fields = { nombre: data.nombre.trim(), tasa: Number(data.tasa), activo: !!data.activo, aplica: data.aplica.slice() };
     let t = db.settings.impuestos.find(x => x.id === id);
+    const cambios = t ? diff(t, fields, [['nombre', 'Nombre'], ['tasa', 'Tasa (%)'], ['activo', 'Activo'], ['aplica', 'Base']]) : [];
     if (t) Object.assign(t, fields);
     else { t = Object.assign({ id: GC.repo.nextId(db, 'tax') }, fields); db.settings.impuestos.push(t); }
-    audit(db, id ? 'Editar' : 'Crear', 'Impuesto', `${t.nombre} · ${t.tasa} % · ${t.activo ? 'activo' : 'inactivo'}`);
+    audit(db, id ? 'Editar' : 'Crear', 'Impuesto', `${t.nombre} · ${t.tasa} % · ${t.activo ? 'activo' : 'inactivo'}`, cambios);
   });
 }
 function validateService(db, d, id) {
@@ -169,9 +178,10 @@ function saveService(data, id) {
     throwFirst(validateService(db, data, id));
     const fields = { nombre: data.nombre.trim(), precio: round2(data.precio), activo: !!data.activo };
     let s = db.settings.servicios.find(x => x.id === id);
+    const cambios = s ? diff(s, fields, [['nombre', 'Nombre'], ['precio', 'Precio', money], ['activo', 'Activo']]) : [];
     if (s) Object.assign(s, fields);
     else { s = Object.assign({ id: GC.repo.nextId(db, 'catalog') }, fields); db.settings.servicios.push(s); }
-    audit(db, id ? 'Editar' : 'Crear', 'Servicio del catálogo', `${s.nombre} · ${money(s.precio)}`);
+    audit(db, id ? 'Editar' : 'Crear', 'Servicio del catálogo', `${s.nombre} · ${money(s.precio)}`, cambios);
   });
 }
 
@@ -190,19 +200,29 @@ function validatePolicies(db, d) {
 function savePolicies(d) {
   return command('config.manage', db => {
     throwFirst(validatePolicies(db, d));
+    const flat = () => Object.assign({}, db.settings.politicas, db.settings.textos, { tiposDocumento: db.settings.tiposDocumento });
+    const before = flat();
     Object.assign(db.settings.politicas, { salidaAnticipada: d.salidaAnticipada, exigirSaldoCero: !!d.exigirSaldoCero, exigirConsentimiento: !!d.exigirConsentimiento, avisoMigratorio: !!d.avisoMigratorio, minutosInactividad: Number(d.minutosInactividad) });
     db.settings.tiposDocumento = docList(d.tiposDocumento);
     db.settings.textos = { consentimiento: d.consentimiento.trim(), avisoExtranjero: d.avisoExtranjero.trim(), leyendaFactura: d.leyendaFactura.trim() };
-    audit(db, 'Editar', 'Configuración', 'Políticas y textos');
+    audit(db, 'Editar', 'Configuración', 'Políticas y textos', diff(before, flat(), [['salidaAnticipada', 'Salida anticipada'], ['exigirSaldoCero', 'Exigir saldo en cero'], ['exigirConsentimiento', 'Exigir consentimiento'], ['avisoMigratorio', 'Aviso migratorio'], ['minutosInactividad', 'Minutos de inactividad'], ['tiposDocumento', 'Tipos de documento'], ['consentimiento', 'Texto de consentimiento'], ['avisoExtranjero', 'Aviso para extranjeros'], ['leyendaFactura', 'Leyenda de factura']]));
   });
 }
 
 /* ---------- Auditoría (solo lectura: se entrega una copia) ---------- */
+// query: texto libre, o { texto, usuario, accion, desde, hasta } (fechas incluidas)
 function auditLog(query) {
   GC.auth.require('audit.view');
-  const q = norm(query);
-  return clone(GC.repo.db.audit).filter(a => !q || norm(`${a.usuario} ${a.accion} ${a.entidad} ${a.detalle}`).includes(q)).reverse();
+  const f = typeof query === 'string' ? { texto: query } : query || {}, q = norm(f.texto);
+  const text = a => `${a.usuario} ${a.accion} ${a.entidad} ${a.detalle} ${(a.cambios || []).map(c => `${c.campo} ${c.antes} ${c.despues}`).join(' ')}`;
+  return clone(GC.repo.db.audit).filter(a => (!q || norm(text(a)).includes(q)) && (!f.usuario || a.usuario === f.usuario) && (!f.accion || a.accion === f.accion)
+    && (!f.desde || a.fecha.slice(0, 10) >= f.desde) && (!f.hasta || a.fecha.slice(0, 10) <= f.hasta)).reverse();
+}
+function auditFacets() {
+  GC.auth.require('audit.view');
+  const list = GC.repo.db.audit, unique = k => [...new Set(list.map(a => a[k]))].sort((a, b) => a.localeCompare(b, 'es'));
+  return { usuarios: unique('usuario'), acciones: unique('accion') };
 }
 
-GC.admin = { capacityUsage, validateCapacity, saveCapacity, validateUser, saveUser, userBlockReason, setUserActive, validateType, saveType, typeBlockReason, removeType, validateTax, saveTax, validateService, saveService, validatePolicies, savePolicies, auditLog };
+GC.admin = { auditFacets, capacityUsage, validateCapacity, saveCapacity, validateUser, saveUser, userBlockReason, setUserActive, validateType, saveType, typeBlockReason, removeType, validateTax, saveTax, validateService, saveService, validatePolicies, savePolicies, auditLog };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,7 +4,7 @@
 const GC = root.GC, ui = GC.ui, A = GC.admin;
 const { esc, money, fmtDateTime, plural } = GC.util;
 const { btn, menu, badge, table, field, input, select, check, action } = ui;
-ui.state.auditQuery = '';
+Object.assign(ui.state, { auditQuery: '', auditUser: '', auditAction: '', auditFrom: '', auditTo: '' });
 
 /* ---------- Usuarios ---------- */
 function userForm(id) {
@@ -59,7 +59,7 @@ function taxForm(id) {
   const data = f => ({ nombre: f.nombre.value, tasa: f.tasa.value, activo: f.activo.checked, aplica: bases.map(b => b[0]).filter(k => f[k].checked) });
   ui.openModal({
     title: id ? 'Editar impuesto' : 'Nuevo impuesto',
-    body: `<div class="notice warn">${ui.ico('alert', 16)}<span>Valide la tarifa, la base y las exenciones antes de activarlo. [Citar fuente aquí]</span></div><div class="form-grid">
+    body: `<div class="notice warn">${ui.ico('alert', 16)}<span>Valide la tarifa, la base y las exenciones antes de activarlo.<br>${ui.pending()}</span></div><div class="form-grid">
       ${field({ label: 'Nombre *', control: input('nombre', t.nombre, 'maxlength="60"') })}${field({ label: 'Tasa (%) *', control: input('tasa', t.tasa, 'type="number" min="0" max="100" step="0.01"') })}
       ${bases.map(([k, l]) => check({ name: k, label: `Aplica a: ${l}`, checked: t.aplica.includes(k) })).join('')}
       ${check({ name: 'activo', label: 'Activo', checked: t.activo, span: true, hint: 'Se aplica a los check-in que se hagan desde ahora.' })}</div>`,
@@ -90,7 +90,7 @@ function viewConfig() {
   const head = (title, act, label) => `<div class="view-head"><h2 class="section-title">${title}</h2><div class="toolbar">${btn({ act, label, icon: 'plus' })}</div></div>`;
   const types = s.tiposHabitacion.map(t => ({ cells: [`<strong>${esc(t.nombre)}</strong>`, t.capacidad, money(t.tarifa), t.permiteCargoExtra ? money(t.cargoExtra) : '—',
     ui.rowActions(btn({ act: 'type.edit', id: t.nombre, label: 'Editar', icon: 'edit' }) + menu([{ act: 'type.delete', id: t.nombre, label: 'Eliminar', icon: 'trash', danger: true, reason: A.typeBlockReason(db, t.nombre) }]))] }));
-  const taxes = s.impuestos.map(t => ({ cells: [`<strong>${esc(t.nombre)}</strong><div class="small">validar [Citar fuente aquí]</div>`, `${t.tasa} %`, t.aplica.map(k => ({ alojamiento: 'Alojamiento', cargo: 'Cargo extra', servicio: 'Servicios' }[k])).join(', '), badge(t.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'tax.edit', id: t.id, label: 'Editar', icon: 'edit' }))] }));
+  const taxes = s.impuestos.map(t => ({ cells: [`<strong>${esc(t.nombre)}</strong><div>${ui.pending()}</div>`, `${t.tasa} %`, t.aplica.map(k => ({ alojamiento: 'Alojamiento', cargo: 'Cargo extra', servicio: 'Servicios' }[k])).join(', '), badge(t.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'tax.edit', id: t.id, label: 'Editar', icon: 'edit' }))] }));
   const cat = s.servicios.map(x => ({ cells: [esc(x.nombre), money(x.precio), badge(x.activo ? 'Activo' : 'Desactivado'), ui.rowActions(btn({ act: 'catalog.edit', id: x.id, label: 'Editar', icon: 'edit' }))] }));
   const used = A.capacityUsage(db), LIM = GC.config.LIMITES;
   const limit = (k, label) => field({ label, control: input(k, s.capacidad[k], `type="number" min="${LIM[k][0]}" max="${LIM[k][1]}"`), hint: `Permitido: ${LIM[k][0]} a ${LIM[k][1]}. En uso hoy: ${used[k]}.` });
@@ -109,12 +109,13 @@ function viewConfig() {
       ${field({ label: 'Salida anticipada (opción por defecto)', control: select('salidaAnticipada', [['recalcular', 'Recalcular noches'], ['cobrar', 'Cobrar lo reservado']], p.salidaAnticipada) })}
       ${field({ label: 'Minutos de inactividad para cerrar sesión', control: input('minutosInactividad', p.minutosInactividad, 'type="number" min="1" max="240"') })}
       ${check({ name: 'exigirSaldoCero', label: 'Exigir cuenta en cero para el check-out', checked: p.exigirSaldoCero, span: true })}
-      ${check({ name: 'exigirConsentimiento', label: 'Exigir consentimiento de datos al registrar huéspedes [Citar fuente aquí]', checked: p.exigirConsentimiento, span: true })}
-      ${check({ name: 'avisoMigratorio', label: 'Mostrar aviso de reporte migratorio para extranjeros [Citar fuente aquí]', checked: p.avisoMigratorio, span: true })}
+      ${check({ name: 'exigirConsentimiento', label: 'Exigir consentimiento de datos al registrar huéspedes', checked: p.exigirConsentimiento, span: true, pending: true })}
+      ${check({ name: 'avisoMigratorio', label: 'Mostrar aviso de reporte migratorio para extranjeros', checked: p.avisoMigratorio, span: true, pending: true })}
       ${field({ label: 'Tipos de documento (separados por coma)', control: input('tiposDocumento', s.tiposDocumento.join(', ')), span: true })}
       ${field({ label: 'Texto del consentimiento', control: `<textarea name="consentimiento" rows="2">${esc(s.textos.consentimiento)}</textarea>`, span: true })}
       ${field({ label: 'Aviso para extranjeros', control: `<textarea name="avisoExtranjero" rows="2">${esc(s.textos.avisoExtranjero)}</textarea>`, span: true })}
       ${field({ label: 'Leyenda de la factura', control: `<textarea name="leyendaFactura" rows="2">${esc(s.textos.leyendaFactura)}</textarea>`, span: true })}
+      <div class="span2">${ui.pending()} <span class="small">en los tres textos anteriores.</span></div>
     </div><div id="policyError" class="form-error" role="alert" hidden></div><div class="btn-row"><button type="submit" class="btn btn-primary">Guardar políticas</button></div></form>`;
 }
 document.addEventListener('submit', e => {
@@ -146,15 +147,27 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- Auditoría ---------- */
+const auditFilters = () => ({ texto: ui.state.auditQuery, usuario: ui.state.auditUser, accion: ui.state.auditAction, desde: ui.state.auditFrom, hasta: ui.state.auditTo });
 function auditTable() {
-  const list = A.auditLog(ui.state.auditQuery);
-  return `<p class="small" role="status">${plural(list.length, 'registro', 'registros')}${list.length > 200 ? ' (se muestran los 200 más recientes)' : ''}</p>` +
-    table({ label: 'Bitácora de auditoría', cls: 'dense', cols: [{ h: 'Fecha y hora' }, { h: 'Usuario' }, { h: 'Acción' }, { h: 'Entidad' }, { h: 'Detalle' }], rows: list.slice(0, 200).map(a => ({ cells: [fmtDateTime(a.fecha), esc(a.usuario), esc(a.accion), esc(a.entidad), esc(a.detalle)] })), empty: 'Sin registros' });
+  const f = auditFilters();
+  if (f.desde && f.hasta && f.hasta < f.desde) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>La fecha final no puede ser anterior a la inicial</span></div>`;
+  const list = A.auditLog(f), page = ui.paginate('audit', list, 25);
+  const changes = c => (c && c.length ? `<ul class="changes">${c.map(x => `<li><b>${esc(x.campo)}:</b> ${esc(x.antes)} <span aria-hidden="true">→</span><span class="sr-only"> cambió a </span> ${esc(x.despues)}</li>`).join('')}</ul>` : '<span class="small">—</span>');
+  return `<p class="small" role="status">${plural(list.length, 'registro', 'registros')}</p>` +
+    table({ label: 'Bitácora de auditoría', cls: 'dense', cols: [{ h: 'Fecha y hora' }, { h: 'Usuario' }, { h: 'Acción' }, { h: 'Registro' }, { h: 'Anterior → nuevo' }], rows: page.items.map(a => ({ cells: [fmtDateTime(a.fecha), esc(a.usuario), esc(a.accion), `${esc(a.entidad)}<div class="small">${esc(a.detalle)}</div>`, changes(a.cambios)] })), empty: 'Sin registros para estos filtros' }) + page.nav;
 }
 function viewAudit() {
-  return `<div class="view-head"><div class="searchbox">${ui.ico('search', 16)}<input id="auditSearch" type="search" aria-label="Filtrar la bitácora" placeholder="Filtrar registros" value="${esc(ui.state.auditQuery)}"></div><p class="small">${ui.ico('lock', 14)} Solo lectura</p></div><div id="auditResults">${auditTable()}</div>`;
+  const facets = A.auditFacets(), s = ui.state;
+  return `<p class="small">${ui.ico('lock', 14)} Solo lectura. Se conservan los 2.000 registros más recientes.</p>
+    <div class="panel filters audit-filters">
+      ${field({ label: 'Texto', control: `<input id="auditSearch" type="search" placeholder="Buscar" value="${esc(s.auditQuery)}">` })}
+      ${field({ label: 'Usuario', control: select('', [['', 'Todos'], ...facets.usuarios.map(x => [x, x])], s.auditUser, 'data-state="auditUser"') })}
+      ${field({ label: 'Acción', control: select('', [['', 'Todas'], ...facets.acciones.map(x => [x, x])], s.auditAction, 'data-state="auditAction"') })}
+      ${field({ label: 'Desde', control: ui.dateInput('', s.auditFrom, 'data-state="auditFrom"') })}
+      ${field({ label: 'Hasta', control: ui.dateInput('', s.auditTo, 'data-state="auditTo"') })}
+    </div><div id="auditResults">${auditTable()}</div>`;
 }
-document.addEventListener('input', e => { if (e.target.id === 'auditSearch') { ui.state.auditQuery = e.target.value; ui.$('#auditResults').innerHTML = auditTable(); } });
+document.addEventListener('input', e => { if (e.target.id === 'auditSearch') { ui.state.auditQuery = e.target.value; ui.state.pages.audit = 1; ui.$('#auditResults').innerHTML = auditTable(); } });
 
 ui.views.usuarios = { title: 'Usuarios', section: 'Administración', icon: 'shield', perm: 'users.manage', render: viewUsers };
 ui.views.configuracion = { title: 'Tarifas y configuración', section: 'Administración', icon: 'sliders', perm: 'config.manage', render: viewConfig };

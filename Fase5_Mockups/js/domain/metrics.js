@@ -7,7 +7,9 @@ const { addDays, fmtDate, plural, sum } = GC.util;
 const DEFINITIONS = {
   ocupacion: 'Habitaciones ocupadas hoy dividido entre habitaciones operativas (activas, excluyendo las que están en mantenimiento).',
   enCasa: 'Personas alojadas ahora: suma del número de huéspedes de las estadías activas.',
-  porCobrar: 'Saldo de facturas emitidas sin pagar más cuentas abiertas (consumos proyectados aún sin facturar, menos anticipos sin aplicar).',
+  saldo: 'Facturado menos recaudado en facturas (solo facturas vigentes).',
+  cuentas: 'Consumos proyectados aún sin facturar, menos pagos sin aplicar.',
+  turno: 'Pagos, abonos y anticipos que usted registró hoy, menos devoluciones.',
   llegadas: 'Reservas pendientes cuya fecha de entrada es hoy, más las que ya hicieron check-in hoy.',
   salidas: 'Estadías activas con salida prevista hoy, más las que ya hicieron check-out hoy.',
   disponibles: 'Habitaciones operativas listas para recibir huéspedes hoy.'
@@ -56,7 +58,9 @@ function dashboard(db) {
     ocupacion, tendencia: ocupacion - ayer,
     enCasa: sum(GC.stays.active(db), s => db.reservations.find(r => r.id === s.reservaId).numHuespedes),
     pendientes: db.reservations.filter(r => r.estado === 'Pendiente').length,
-    porCobrar: GC.billing.receivables(db),
+    // Los saldos globales solo se calculan para quien puede verlos; los demás ven su turno
+    dinero: GC.auth.can('billing.totals') ? GC.billing.summary(db) : null,
+    turno: GC.billing.shift(db),
     llegadas: arrivals(db), salidas: departures(db), alertas: alerts(db),
     semana: Array.from({ length: 7 }, (_, i) => occupancyOn(db, addDays(GC.clock.today(), i - 6)))
   };

@@ -66,7 +66,9 @@ function build() {
     day(-4);
     const f2 = GC.stays.checkIn(book('203', 5, -4, -2).id);
     day(-3);
+    GC.auth.session = { userId: 2 };
     GC.stays.checkOut(f1.id, { emitir: true, metodo: 'Tarjeta' });
+    GC.auth.session = { userId: 1 };
     GC.rooms.markReady(R('102'));
     service(f2, 'Transporte al aeropuerto', 1, 60000);
     GC.billing.voidInvoice(GC.billing.issue(f2.id).id, 'Datos de facturación errados (demostración)');
@@ -82,8 +84,10 @@ function build() {
     book('104', 9, -1, 2, { observaciones: 'Llegada pendiente de confirmar.' });   // quedará vencida
     day(0);
     service(b, 'Minibar', 2, 18000);
+    GC.auth.session = { userId: 2 };
     GC.billing.issue(b.id);
     GC.billing.pay(b.reservaId, { metodo: 'Efectivo', monto: 150000, fecha: today });
+    GC.auth.session = { userId: 1 };
     book('101', 1, 0, 3);
     book('302', 6, 2, 6, { numHuespedes: 2, acompanantes: 'Acompañante de demostración', anticipo: 200000, metodoAnticipo: 'Transferencia', observaciones: 'Solicita habitación silenciosa.' });
     book('303', 7, 5, 8);

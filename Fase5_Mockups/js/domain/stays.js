@@ -66,7 +66,7 @@ function voidService(stayId, serviceId, motivo) {
     assert(!inv, inv && `El servicio ya está en la factura ${inv.numero}; para anularlo, anule primero la factura`);
     assert(s.estado === 'Activa', 'La estadía ya finalizó');
     item.anulado = { motivo: required(motivo, 'Escriba el motivo de la anulación (mínimo 5 caracteres)', 'motivo'), fecha: GC.clock.today(), usuario: GC.auth.user(db).user };
-    audit(db, 'Anular servicio', 'Estadía', `${item.concepto} · ${item.anulado.motivo}`);
+    audit(db, 'Anular servicio', 'Estadía', `${item.concepto} · ${item.anulado.motivo}`, GC.rules.change('Servicio', money(item.cantidad * item.valorUnit), 'Anulado'));
   });
 }
 
@@ -90,7 +90,32 @@ function previewCheckOut(db, stayId, politica) {
   };
 }
 
-/* opts: { politica, emitir: boolean, metodo: método con el que se cobra o devuelve la diferencia } */
+/* Reparte el cobro (saldo > 0) o la devolución (saldo < 0) entre uno o varios métodos.
+   Acepta opts.pagos = [{ metodo, monto }] o, por compatibilidad, opts.metodo con el saldo completo. */
+function settlement(saldo, o, exigeSaldoCero) {
+  if (saldo === 0) { assert(!(o.pagos && o.pagos.length), 'La cuenta está en cero: no hay nada que cobrar', 'pagos'); return []; }
+  const due = Math.abs(saldo);
+  const pagos = (o.pagos || (o.metodo ? [{ metodo: o.metodo, monto: due }] : [])).map(p => ({ metodo: p.metodo, monto: round2(p.monto) }));
+  if (!pagos.length) {
+    assert(saldo > 0, `Hay un saldo a favor del huésped de ${money(due)}: registre la devolución`, 'metodo');
+    assert(!exigeSaldoCero, `Saldo pendiente de ${money(due)}: registre el pago para hacer el check-out`, 'metodo');
+    return [];
+  }
+  pagos.forEach(p => {
+    assert(GC.config.METODOS_PAGO.includes(p.metodo), 'Elija el método de pago', 'metodo');
+    assert(p.monto > 0, `Escriba un valor mayor que cero para ${p.metodo}`, 'pagos');
+  });
+  assert(new Set(pagos.map(p => p.metodo)).size === pagos.length, 'No repita el método de pago', 'pagos');
+  const total = round2(sum(pagos, p => p.monto));
+  if (saldo < 0) assert(total === due, `La devolución debe sumar exactamente ${money(due)}`, 'pagos');
+  else {
+    assert(total <= due, `Los pagos suman ${money(total)} y superan el saldo de ${money(due)}`, 'pagos');
+    assert(!exigeSaldoCero || total === due, `Falta distribuir ${money(round2(due - total))} para cubrir el saldo de ${money(due)}`, 'pagos');
+  }
+  return pagos;
+}
+
+/* opts: { politica, emitir: boolean, pagos: [{ metodo, monto }] | metodo } */
 function checkOut(stayId, opts) {
   const o = opts || {};
   return command('stays.operate', db => {
@@ -102,18 +127,12 @@ function checkOut(stayId, opts) {
     if (pv.porFacturar > 0 || pv.folio.sinFacturar.lineas.length) {
       assert(!!o.emitir, `Hay cargos sin facturar por ${money(pv.porFacturar)}. Emita la factura antes del check-out`, 'emitir');
       GC.auth.require('billing.operate');
-      GC.billing.createInvoice(db, stayId, pv.politica);
+      GC.billing.createInvoice(db, stayId, { politica: pv.politica, final: true });
     }
     const saldo = GC.folio.of(db, stayId, { politica: pv.politica }).saldo;
-    if (saldo > 0 && (o.metodo || pv.exigeSaldoCero)) {
-      assert(!!o.metodo, `Saldo pendiente de ${money(saldo)}: registre el pago para hacer el check-out`, 'metodo');
-      GC.auth.require('billing.operate');
-      GC.billing.addPayment(db, rv.id, o.metodo, saldo, GC.clock.today(), 'Abono');
-    } else if (saldo < 0) {
-      assert(!!o.metodo, `Hay un saldo a favor del huésped de ${money(-saldo)}: registre la devolución`, 'metodo');
-      GC.auth.require('billing.operate');
-      GC.billing.addPayment(db, rv.id, o.metodo, saldo, GC.clock.today(), 'Devolución');
-    }
+    const pagos = settlement(saldo, o, pv.exigeSaldoCero);
+    if (pagos.length) GC.auth.require('billing.operate');
+    pagos.forEach(p => GC.billing.addPayment(db, rv.id, p.metodo, saldo > 0 ? p.monto : -p.monto, GC.clock.today(), saldo > 0 ? 'Abono' : 'Devolución'));
     s.finCobro = GC.folio.chargeEnd(rv, s, pv.politica);
     s.politica = pv.anticipada ? pv.politica : null;
     s.estado = 'Finalizada'; s.checkOut = GC.clock.today();

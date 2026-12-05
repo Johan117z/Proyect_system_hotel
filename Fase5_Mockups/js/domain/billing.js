@@ -5,7 +5,7 @@
 'use strict';
 const GC = root.GC;
 const { parseDate, round2, sum, money, clone } = GC.util;
-const { assert, required, command, audit, find } = GC.rules;
+const { assert, required, command, audit, change, find } = GC.rules;
 
 const stayOfReservation = (db, reservaId) => db.stays.find(s => s.reservaId === reservaId);
 
@@ -22,24 +22,30 @@ function status(db, inv) {
   return { estado: pagado >= inv.total ? 'Pagada' : pagado > 0 ? 'Pagada parcial' : 'Emitida', pagado, saldo: round2(inv.total - pagado) };
 }
 
-// Crea una factura con lo que aún no se ha facturado (uso interno: la llaman issue y el check-out)
-function createInvoice(db, stayId, politica) {
-  const f = GC.folio.of(db, stayId, { politica }), s = f.stay;
-  assert(f.sinFacturar.lineas.length > 0, 'No hay cargos pendientes por facturar');
-  const g = db.guests.find(x => x.id === s.huespedId), r = db.rooms.find(x => x.id === s.habitacionId);
+/* Crea una factura (uso interno: la llaman issue y el check-out).
+   - por defecto: solo lo consumido a la fecha;
+   - anticipada: incluye además noches por consumir y la factura queda rotulada;
+   - final (check-out): liquida todo el periodo que se cobra según la política de salida. */
+function createInvoice(db, stayId, opts) {
+  const o = opts || {}, f = GC.folio.of(db, stayId, { politica: o.politica }), s = f.stay, today = GC.clock.today();
+  const pick = o.final || o.anticipada ? f.sinFacturar : f.consumidoSinFacturar;
+  assert(pick.lineas.length > 0, f.sinFacturar.lineas.length ? 'No hay consumos a la fecha sin facturar. Puede emitir una factura anticipada.' : 'No hay cargos pendientes por facturar');
+  const anticipada = !o.final && pick.lineas.some(l => !f.consumidoSinFacturar.lineas.some(x => x.key === l.key));
+  const early = today < db.reservations.find(x => x.id === s.reservaId).salida;
+  const lineas = clone(pick.lineas).map(l => { delete l.factura; if (o.final && early && l.tipo === 'alojamiento' && l.fecha >= today && l.fecha > s.checkIn) l.concepto += ' (cobrada por salida anticipada)'; return l; });
+  const g = db.guests.find(x => x.id === s.huespedId), r = db.rooms.find(x => x.id === s.habitacionId), user = GC.auth.user(db);
   const id = GC.repo.nextId(db, 'invoice');
   const inv = {
-    id, numero: `F-${String(id).padStart(4, '0')}`, estadiaId: s.id, huespedId: s.huespedId,
-    tipo: f.facturas.length ? 'Complementaria' : 'Principal', fecha: GC.clock.today(),
+    id, numero: `F-${String(id).padStart(4, '0')}`, estadiaId: s.id, huespedId: s.huespedId, emitidaPor: user ? user.id : null,
+    tipo: anticipada ? 'Anticipada' : f.facturas.length ? 'Complementaria' : 'Principal', anticipada, fecha: today,
     huespedNombre: GC.guests.fullName(g), documento: `${g.tipoDoc} ${g.documento}`, habitacionNumero: r.numero, habitacionTipo: r.tipo, checkIn: s.checkIn,
-    lineas: clone(f.sinFacturar.lineas).map(l => { delete l.factura; return l; }),
-    subtotal: sum(f.sinFacturar.lineas, l => l.total), impuestos: clone(f.sinFacturar.impuestos), total: f.sinFacturar.total, anulacion: null
+    lineas, subtotal: sum(lineas, l => l.total), impuestos: clone(pick.impuestos), total: pick.total, anulacion: null
   };
   db.invoices.push(inv);
   audit(db, 'Emitir', 'Factura', `${inv.numero} (${inv.tipo.toLowerCase()}) · ${money(inv.total)}`);
   return inv;
 }
-const issue = stayId => command('billing.operate', db => { find(db, 'stays', stayId, 'La estadía'); return createInvoice(db, stayId); });
+const issue = (stayId, opts) => command('billing.operate', db => { find(db, 'stays', stayId, 'La estadía'); return createInvoice(db, stayId, { anticipada: !!(opts && opts.anticipada) }); });
 
 function voidInvoice(id, motivo) {
   return command('billing.void', db => {
@@ -47,7 +53,7 @@ function voidInvoice(id, motivo) {
     assert(!inv.anulacion, 'La factura ya está anulada');
     const why = required(motivo, 'Escriba el motivo de la anulación (mínimo 5 caracteres)', 'motivo');
     inv.anulacion = { motivo: why, fecha: GC.clock.today(), usuario: GC.auth.user(db).user };
-    audit(db, 'Anular', 'Factura', `${inv.numero} · ${why}`);
+    audit(db, 'Anular', 'Factura', `${inv.numero} · ${why}`, change('Estado', 'Vigente', 'Anulada'));
   });
 }
 
@@ -62,7 +68,8 @@ function outstanding(db, reservaId) {
 function addPayment(db, reservaId, metodo, monto, fecha, tipo) {
   assert(GC.config.METODOS_PAGO.includes(metodo), 'Elija el método de pago', 'metodo');
   const id = GC.repo.nextId(db, 'payment');
-  db.payments.push({ id, reservaId, metodo, monto: round2(monto), fecha, tipo });
+  const user = GC.auth.user(db);
+  db.payments.push({ id, reservaId, metodo, monto: round2(monto), fecha, tipo, usuarioId: user ? user.id : null });
   audit(db, tipo === 'Devolución' ? 'Registrar devolución' : 'Registrar pago', 'Pago', `${GC.reservations.code(db.reservations.find(r => r.id === reservaId))} · ${money(Math.abs(monto))} · ${metodo}`);
 }
 
@@ -84,22 +91,42 @@ function pay(reservaId, data) {
   });
 }
 
-// Saldo de facturas emitidas y cuentas abiertas (consumos aún sin facturar), por separado
-function receivables(db) {
-  let facturas = 0, cuentas = 0;
-  db.invoices.forEach(i => { facturas += status(db, i).saldo; });
-  db.stays.forEach(s => { cuentas += Math.max(0, GC.folio.of(db, s.id).sinFacturar.total - allocation(db, s.id).sinAplicar); });
-  return { facturas: round2(facturas), cuentas: round2(cuentas), total: round2(facturas + cuentas) };
+/* ================= ÚNICO CÁLCULO DE DINERO =================
+   Panel, Facturación y Reportes usan estas funciones. Siempre se cumple:
+     facturado − recaudado en facturas = saldo de facturas
+     recaudado en facturas + anticipos sin facturar = pagos netos recibidos (sin filtro) */
+function invoiceTotals(db, invoices) {
+  const live = invoices.filter(i => !i.anulacion), states = live.map(i => status(db, i));
+  return { facturado: sum(live, i => i.total), recaudado: sum(states, s => s.pagado), saldo: sum(states, s => s.saldo), anulado: sum(invoices.filter(i => i.anulacion), i => i.total) };
 }
-function totals(db) {
-  const vigentes = db.invoices.filter(i => !i.anulacion);
+// Dinero recibido que todavía no está aplicado a ninguna factura vigente (anticipos y abonos)
+function unapplied(db) {
+  const ids = [...new Set(db.payments.map(p => p.reservaId))];
+  return sum(ids, id => { const s = stayOfReservation(db, id); return s ? allocation(db, s.id).sinAplicar : sum(GC.folio.payments(db, id), p => p.monto); });
+}
+// Cargos proyectados sin facturar, menos lo pagado que aún no está aplicado
+const openAccounts = db => sum(db.stays, s => Math.max(0, GC.folio.of(db, s.id).sinFacturar.total - allocation(db, s.id).sinAplicar));
+function summary(db) {
+  return Object.assign(invoiceTotals(db, db.invoices), { anticipos: unapplied(db), cuentas: openAccounts(db), pagosNetos: sum(db.payments, p => p.monto) });
+}
+function totals(db) { GC.auth.require('billing.totals'); return summary(db); }
+
+/* Lo que puede listar el usuario: el administrador todo; recepción solo lo que emitió */
+function visibleInvoices(db) {
+  if (GC.auth.can('billing.totals')) return db.invoices.slice();
+  const u = GC.auth.user(db);
+  return u ? db.invoices.filter(i => i.emitidaPor === u.id) : [];
+}
+// Turno del usuario: lo que él mismo registró hoy
+function shift(db) {
+  const u = GC.auth.user(db), today = GC.clock.today();
+  const pagos = u ? db.payments.filter(p => p.usuarioId === u.id && p.fecha === today) : [];
   return {
-    facturado: sum(vigentes, i => i.total),
-    cobrado: sum(db.payments, p => p.monto),
-    anulado: sum(db.invoices.filter(i => i.anulacion), i => i.total),
-    porCobrar: receivables(db)
+    fecha: today, pagos, recibido: sum(pagos, p => p.monto),
+    porMetodo: GC.config.METODOS_PAGO.map(m => ({ metodo: m, valor: sum(pagos.filter(p => p.metodo === m), p => p.monto) })),
+    facturas: u ? db.invoices.filter(i => i.emitidaPor === u.id && i.fecha === today) : []
   };
 }
 
-GC.billing = { allocation, status, createInvoice, issue, voidInvoice, outstanding, addPayment, validatePayment, pay, receivables, totals, stayOfReservation };
+GC.billing = { allocation, status, createInvoice, issue, voidInvoice, outstanding, addPayment, validatePayment, pay, invoiceTotals, unapplied, summary, totals, visibleInvoices, shift, stayOfReservation };
 })(typeof window !== 'undefined' ? window : globalThis);

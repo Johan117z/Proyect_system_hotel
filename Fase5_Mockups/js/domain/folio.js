@@ -65,12 +65,18 @@ function of(db, stayId, opts) {
   all.sort((a, b) => order[a.tipo] - order[b.tipo] || a.fecha.localeCompare(b.fecha));
 
   const unbilled = all.filter(l => !l.factura);
+  /* CONSUMIDO A LA FECHA: noches ya transcurridas (la primera cuenta desde el check-in), más cargo extra y
+     servicios registrados hasta hoy. Es el mismo corte que usa la salida anticipada con "recalcular",
+     así una factura de lo consumido nunca impide recalcular. */
+  const rv = db.reservations.find(r => r.id === stay.reservaId), cut = today > rv.entrada ? today : addDays(rv.entrada, 1);
+  const used = l => stay.estado === 'Finalizada' || (l.tipo === 'alojamiento' ? l.fecha < cut : l.fecha <= today);
+  const ready = unbilled.filter(used), readyTaxes = taxes(stay.impuestos, ready);
   const unbilledTaxes = taxes(stay.impuestos, unbilled);
   const unbilledTotal = round2(sum(unbilled, l => l.total) + sum(unbilledTaxes, t => t.valor));
   const impuestos = mergeTaxes([...invoices.map(i => i.impuestos), unbilledTaxes]);
   const subtotal = sum(all, l => l.total);
   const proyectado = round2(subtotal + sum(impuestos, t => t.valor));
-  const consumidas = stay.estado === 'Finalizada' ? all : all.filter(l => l.fecha <= today);
+  const consumidas = all.filter(used);
   const consumido = consumidas.length === all.length ? proyectado : round2(sum(consumidas, l => l.total) + sum(taxes(stay.impuestos, consumidas), t => t.valor));
   const pagos = payments(db, stay.reservaId);
   const pagado = sum(pagos, p => p.monto);
@@ -79,8 +85,9 @@ function of(db, stayId, opts) {
     stay, fin: end, lineas: all, anulados: stay.servicios.filter(s => s.anulado),
     noches: all.filter(l => l.tipo === 'alojamiento').length,
     alojamiento: part('alojamiento'), cargoExtra: part('cargo'), servicios: part('servicio'),
-    subtotal, impuestos, consumido, proyectado, pagos, pagado, saldo: round2(proyectado - pagado),
-    sinFacturar: { lineas: unbilled, impuestos: unbilledTaxes, total: unbilledTotal }, facturas: invoices
+    subtotal, impuestos, consumido, proyectado, pagos, pagado, saldoHoy: round2(consumido - pagado), saldo: round2(proyectado - pagado),
+    sinFacturar: { lineas: unbilled, impuestos: unbilledTaxes, total: unbilledTotal },
+    consumidoSinFacturar: { lineas: ready, impuestos: readyTaxes, total: round2(sum(ready, l => l.total) + sum(readyTaxes, t => t.valor)) }, facturas: invoices
   };
 }
 

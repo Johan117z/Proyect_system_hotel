@@ -19,6 +19,8 @@
   --finalizada:#4B5265; --finalizada-bg:#ECEAE4;
   --estadia:#223A7A; --estadia-bg:#E3E8F5;
   --peligro:#B42318; --peligro-bg:#FDECEA;
+  /* Series de gráficos (validadas contra daltonismo; siempre con leyenda y valores) */
+  --series-1:#2a78d6; --series-2:#1baf7a; --series-3:#eda100;
   /* Tipografía */
   --serif:Fraunces,"Playfair Display",Georgia,"Times New Roman",serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;

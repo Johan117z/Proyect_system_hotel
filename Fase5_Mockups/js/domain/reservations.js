@@ -4,7 +4,7 @@
 'use strict';
 const GC = root.GC;
 const { addDays, addYears, diffDays, parseDate, fmtDate, round2, sum, money, plural } = GC.util;
-const { assert, throwFirst, required, command, audit, find } = GC.rules;
+const { assert, throwFirst, required, command, audit, diff, change, find } = GC.rules;
 
 const STATES = ['Pendiente', 'En estadía', 'Finalizada', 'Cancelada', 'No-show'];
 const isLive = r => r.estado === 'Pendiente' || r.estado === 'En estadía';
@@ -18,6 +18,10 @@ const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && aEnd > bStart;
 // Solo bloquean las reservas Pendiente y En estadía (se ignoran Cancelada, Finalizada y No-show)
 const conflicts = (db, roomId, entrada, salida, ignoreId) =>
   db.reservations.filter(r => r.habitacionId === roomId && r.id !== ignoreId && isLive(r) && overlaps(entrada, salida, r.entrada, effectiveEnd(r)));
+
+// Otras reservas vigentes del mismo titular que se cruzan con las fechas: se permite solo con confirmación
+const guestOverlaps = (db, huespedId, entrada, salida, ignoreId) =>
+  db.reservations.filter(r => r.huespedId === huespedId && r.id !== ignoreId && isLive(r) && overlaps(entrada, salida, r.entrada, effectiveEnd(r)));
 
 function validateRange(entrada, salida, keepEntry) {
   const e = {}, today = GC.clock.today(), a = parseDate(entrada), b = parseDate(salida);
@@ -83,6 +87,10 @@ function validate(db, d, id) {
     else if (a > 0 && !Object.keys(e).length && a > quote(db, room, d.entrada, d.salida).total) e.anticipo = `No puede superar el total estimado (${money(quote(db, room, d.entrada, d.salida).total)})`;
     if (a > 0 && !GC.config.METODOS_PAGO.includes(d.metodoAnticipo)) e.metodoAnticipo = 'Elija el método de pago';
   }
+  if (!e.huespedId && !e.entrada && !e.salida && !d.confirmaSolape) {
+    const own = guestOverlaps(db, d.huespedId, d.entrada, d.salida, id);
+    if (own.length) e.confirmaSolape = `El huésped ya tiene ${own.map(code).join(', ')} en esas fechas. Confirme para continuar.`;
+  }
   return e;
 }
 
@@ -92,6 +100,8 @@ function save(data, id) {
     assert(!r || r.estado === 'Pendiente', 'Solo se pueden editar reservas pendientes');
     throwFirst(validate(db, data, id));
     const room = db.rooms.find(x => x.id === data.habitacionId);
+    const shared = guestOverlaps(db, data.huespedId, data.entrada, data.salida, id);
+    let cambios = [];
     const fields = {
       habitacionId: data.habitacionId, huespedId: data.huespedId, entrada: data.entrada, salida: data.salida,
       numHuespedes: Number(data.numHuespedes), acompanantes: companions(data.acompanantes),
@@ -100,13 +110,15 @@ function save(data, id) {
     if (r) {
       const pagado = sum(db.payments.filter(p => p.reservaId === r.id), p => p.monto);
       assert(pagado <= fields.totalEstimado, `El anticipo registrado (${money(pagado)}) supera el nuevo total estimado`, 'salida');
+      cambios = diff(r, fields, [['habitacionId', 'Habitación', x => db.rooms.find(h => h.id === x).numero], ['huespedId', 'Titular', x => GC.guests.name(db, x)],
+        ['entrada', 'Entrada', fmtDate], ['salida', 'Salida', fmtDate], ['numHuespedes', 'Huéspedes'], ['acompanantes', 'Acompañantes'], ['observaciones', 'Observaciones'], ['totalEstimado', 'Total estimado', money]]);
       Object.assign(r, fields);
     } else {
       r = Object.assign({ id: GC.repo.nextId(db, 'reservation'), estado: 'Pendiente', motivoCancelacion: '', creada: GC.clock.today() }, fields);
       db.reservations.push(r);
       if (round2(data.anticipo || 0) > 0) GC.billing.addPayment(db, r.id, data.metodoAnticipo, round2(data.anticipo), GC.clock.today(), 'Anticipo');
     }
-    audit(db, id ? 'Editar' : 'Crear', 'Reserva', `${code(r)} · Hab. ${room.numero} · ${fmtDate(r.entrada)} a ${fmtDate(r.salida)}`);
+    audit(db, id ? 'Editar' : 'Crear', 'Reserva', `${code(r)} · Hab. ${room.numero} · ${fmtDate(r.entrada)} a ${fmtDate(r.salida)}${shared.length ? ` · solape del titular confirmado con ${shared.map(code).join(', ')}` : ''}`, cambios);
     return r;
   });
 }
@@ -117,7 +129,7 @@ function cancel(id, motivo) {
     assert(r.estado === 'Pendiente', 'Solo se pueden cancelar reservas pendientes');
     r.motivoCancelacion = required(motivo, 'Escriba el motivo de la cancelación (mínimo 5 caracteres)', 'motivo');
     r.estado = 'Cancelada';
-    audit(db, 'Cancelar', 'Reserva', `${code(r)} · ${r.motivoCancelacion}`);
+    audit(db, 'Cancelar', 'Reserva', `${code(r)} · ${r.motivoCancelacion}`, change('Estado', 'Pendiente', 'Cancelada'));
   });
 }
 
@@ -127,9 +139,17 @@ function noShow(id) {
     const r = find(db, 'reservations', id, 'La reserva');
     assert(noShowAllowed(r), 'Solo se marca No-show una reserva pendiente cuya fecha de entrada ya pasó');
     r.estado = 'No-show';
-    audit(db, 'Marcar No-show', 'Reserva', code(r));
+    audit(db, 'Marcar No-show', 'Reserva', code(r), change('Estado', 'Pendiente', 'No-show'));
   });
 }
 
-GC.reservations = { STATES, isLive, isExpired, code, nights, effectiveEnd, overlaps, conflicts, validateRange, quote, availability, companions, validate, save, cancel, noShow, noShowAllowed };
+/* Filtros rápidos: hoy (llegadas y salidas del día), próximas (llegan después de hoy) y vencidas */
+const QUICK = {
+  hoy: r => { const t = GC.clock.today(); return (r.estado === 'Pendiente' && r.entrada === t) || (r.estado === 'En estadía' && r.salida === t); },
+  proximas: r => r.estado === 'Pendiente' && r.entrada > GC.clock.today(),
+  vencidas: r => isExpired(r)
+};
+const quickFilter = (list, key) => (QUICK[key] ? list.filter(QUICK[key]) : list.slice());
+
+GC.reservations = { quickFilter, guestOverlaps, STATES, isLive, isExpired, code, nights, effectiveEnd, overlaps, conflicts, validateRange, quote, availability, companions, validate, save, cancel, noShow, noShowAllowed };
 })(typeof window !== 'undefined' ? window : globalThis);

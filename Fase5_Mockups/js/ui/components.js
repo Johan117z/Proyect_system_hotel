@@ -87,6 +87,9 @@ function table(o) {
 }
 const empty = (title, hint) => `<div class="empty-state">${ui.illustration()}<p><b>${esc(title)}</b></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
 const help = text => `<button type="button" class="help" data-tip="${esc(text)}" aria-label="Definición: ${esc(text)}">${ico('info', 14)}</button>`;
+// Marca neutra para todo parámetro normativo; el detalle de lo que falta citar está en el README
+const PENDING = 'Pendiente de validación normativa';
+const pending = () => `<span class="pending">${ico('info', 13)}<span>${PENDING}</span></span>`;
 const rowActions = html => `<div class="row-actions">${html}</div>`;
 
 /* ---------- Tooltips ---------- */
@@ -98,8 +101,9 @@ function showTip(el) {
   t.id = 'tooltip'; t.className = 'tooltip'; t.setAttribute('role', 'tooltip'); t.textContent = el.dataset.tip;
   document.body.appendChild(t);
   const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
-  t.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, document.documentElement.clientWidth - w - 8))}px`;
-  t.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
+  const beside = !!el.closest('.app.collapsed .sidebar');     // en el menú contraído, a la derecha del icono
+  t.style.left = `${beside ? r.right + 8 : Math.max(8, Math.min(r.left + r.width / 2 - w / 2, document.documentElement.clientWidth - w - 8))}px`;
+  t.style.top = `${beside ? Math.max(8, r.top + r.height / 2 - h / 2) : r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
   el.setAttribute('aria-describedby', 'tooltip'); tipFor = el;
 }
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== tipFor) showTip(el); }));
@@ -134,6 +138,22 @@ function closeModal() {
 }
 const setBackgroundInert = v => ['#app', '#loginScreen'].forEach(s => { const e = $(s); if (e) e.inert = v; });
 
+// Muestra bajo cada campo el error que le corresponde (o lo limpia)
+function paintErrors(form, errors, names) {
+  names.forEach(name => {
+    const el = form.elements ? form.elements[name] : form.querySelector(`[name="${name}"]`);
+    if (!el || !el.closest) return;
+    const field = el.closest('.field') || el.closest('label');
+    if (!field) return;
+    let m = field.querySelector('.field-err');
+    if (!m) { m = document.createElement('small'); m.className = 'field-err'; m.id = `err-${name}`; field.append(m); }
+    const msg = errors[name] || '';
+    field.classList.toggle('bad', !!msg); m.textContent = msg;
+    el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    if (msg) el.setAttribute('aria-describedby', m.id); else el.removeAttribute('aria-describedby');
+  });
+}
+
 /* o: { title, body, saveLabel, cancelLabel, danger, wide, onSave(form), onOpen(form), validate(form) -> {campo: mensaje} } */
 function openModal(o) {
   const opener = modal ? modal.opener : document.activeElement;
@@ -149,21 +169,18 @@ function openModal(o) {
     </form></div></div>`;
   setBackgroundInert(true);
   const f = $('#modalForm'), touched = new Set();
-  const paint = (errors, names) => names.forEach(name => {
-    const el = f.elements[name];
-    if (!el || !el.closest) return;
-    const field = el.closest('.field') || el.closest('label');
-    if (!field) return;
-    let m = field.querySelector('.field-err');
-    if (!m) { m = document.createElement('small'); m.className = 'field-err'; m.id = `err-${name}`; field.append(m); }
-    const msg = errors[name] || '';
-    field.classList.toggle('bad', !!msg); m.textContent = msg;
-    el.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    if (msg) el.setAttribute('aria-describedby', m.id); else el.removeAttribute('aria-describedby');
-  });
-  const fieldNames = () => [...new Set([...f.elements].map(e => e.name).filter(Boolean))];
+  const paint = (errors, names) => paintErrors(f, errors, names);
+  // Los subformularios (data-own-validation) validan sus propios campos
+  const own = el => !!el.closest('[data-own-validation]');
+  const fieldNames = () => [...new Set([...f.elements].filter(e => e.name && !own(e)).map(e => e.name))];
+  // Salir de un campo para cancelar o cerrar no es motivo para marcar errores
+  let leaving = false;
+  f.addEventListener('pointerdown', e => { leaving = !!e.target.closest('[data-modal-cancel]'); }, true);
   if (o.validate) {
-    f.addEventListener('focusout', e => { if (e.target.name) { touched.add(e.target.name); paint(o.validate(f), [e.target.name]); } });
+    f.addEventListener('focusout', e => {
+      if (!e.target.name || own(e.target) || leaving || (e.relatedTarget && e.relatedTarget.closest('[data-modal-cancel],[data-defer-validation]'))) return;
+      touched.add(e.target.name); paint(o.validate(f), [e.target.name]);
+    });
     ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { const errs = o.validate(f); paint(errs, [...touched]); }));
   }
   f.addEventListener('submit', e => {
@@ -216,7 +233,7 @@ const reasonModal = o => openModal({
 
 /* ---------- Formularios ---------- */
 const field = o => `<div class="field${o.span ? ' span2' : ''}"><label><span>${esc(o.label)}</span>${o.control}</label>${o.hint ? `<small class="hint">${esc(o.hint)}</small>` : ''}</div>`;
-const check = o => `<div class="field check${o.span ? ' span2' : ''}"><label><input type="checkbox" name="${o.name}"${o.checked ? ' checked' : ''}${o.disabled ? ' disabled' : ''}><span>${esc(o.label)}</span></label>${o.hint ? `<small class="hint">${esc(o.hint)}</small>` : ''}</div>`;
+const check = o => `<div class="field check${o.span ? ' span2' : ''}"><label><input type="checkbox" name="${o.name}"${o.checked ? ' checked' : ''}${o.disabled ? ' disabled' : ''}><span>${esc(o.label)}</span></label>${o.hint ? `<small class="hint">${esc(o.hint)}</small>` : ''}${o.pending ? pending() : ''}</div>`;
 const input = (name, value, extra) => `<input name="${name}" value="${esc(value == null ? '' : value)}" ${extra || ''}>`;
 const dateInput = (name, value, extra) => `<input name="${name}" type="date" value="${esc(value || '')}" min="2000-01-01" max="2100-12-31" ${extra || ''}>`;
 const options = (items, sel) => items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`).join('');
@@ -268,5 +285,5 @@ function attempt(fn, okMessage) {
 // Igual, dentro de un modal: guarda, avisa y repinta; el error lo muestra el propio modal
 const submit = (fn, okMessage) => { const r = fn(); ui.refresh(); if (okMessage) toast(typeof okMessage === 'function' ? okMessage(r) : okMessage, 'success'); };
 
-Object.assign(ui, { moneyInput, amount, setAmount, paginate, filter, $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
+Object.assign(ui, { paintErrors, pending, moneyInput, amount, setAmount, paginate, filter, $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
 })(window);

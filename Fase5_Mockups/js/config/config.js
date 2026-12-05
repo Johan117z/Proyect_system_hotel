@@ -8,7 +8,7 @@ const GC = root.GC = root.GC || {};
 GC.config = {
   // Muestra las credenciales de prueba y el botón "Restablecer demo". Póngalo en false fuera de una demostración.
   DEMO_MODE: true,
-  STORAGE_KEY: 'gc_state_v4',
+  STORAGE_KEY: 'gc_state_v5',
   SESSION_KEY: 'gc_session_v2',
   HOTEL: 'Gran Continental',
   MAX_AMOUNT: 99999999.99,          // límite de las columnas DECIMAL(10,2) del modelo
@@ -48,9 +48,9 @@ GC.defaultSettings = () => ({
   },
   tiposDocumento: ['CC', 'CE', 'Pasaporte', 'Otro'],
   textos: {
-    consentimiento: 'El huésped autoriza el tratamiento de sus datos personales. [Citar fuente aquí]',
-    avisoExtranjero: 'Huésped extranjero: verifique si debe reportarse ante la autoridad migratoria y en qué plazo. [Citar fuente aquí]',
-    leyendaFactura: 'Documento interno de demostración, no es factura electrónica. [Citar fuente aquí]'
+    consentimiento: 'El huésped autoriza el tratamiento de sus datos personales.',
+    avisoExtranjero: 'Huésped extranjero: verifique si debe reportarse ante la autoridad migratoria y en qué plazo.',
+    leyendaFactura: 'Documento interno de demostración, no es factura electrónica.'
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);

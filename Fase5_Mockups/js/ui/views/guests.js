@@ -19,8 +19,8 @@ function guestForm(id) {
     ${field({ label: 'Teléfono *', control: input('telefono', g && g.telefono, 'inputmode="tel" maxlength="16"') })}
     ${field({ label: 'Correo electrónico *', control: input('email', g && g.email, 'type="email" maxlength="80"'), span: true })}
     ${check({ name: 'extranjero', label: 'Es extranjero', checked: g && g.extranjero, span: true })}
-    <div class="notice warn span2" id="migraNotice" hidden>${ui.ico('info', 16)}<span>${esc(s.textos.avisoExtranjero)}</span></div>
-    ${check({ name: 'consentimiento', label: 'Acepta el tratamiento de sus datos personales' + (!g && s.politicas.exigirConsentimiento ? ' *' : ''), checked: g && g.consentimiento, span: true, hint: `${s.textos.consentimiento}${g && g.consentimiento ? ` Registrado el ${fmtDate(g.consentimiento.fecha)}.` : ''}` })}
+    <div class="notice warn span2" id="migraNotice" hidden>${ui.ico('info', 16)}<span>${esc(s.textos.avisoExtranjero)}<br>${ui.pending()}</span></div>
+    ${check({ name: 'consentimiento', label: 'Acepta el tratamiento de sus datos personales' + (!g && s.politicas.exigirConsentimiento ? ' *' : ''), checked: g && g.consentimiento, span: true, hint: `${s.textos.consentimiento}${g && g.consentimiento ? ` Registrado el ${fmtDate(g.consentimiento.fecha)}.` : ''}`, pending: true })}
   </div>`;
   const data = f => ({ nombre: f.nombre.value, apellido: f.apellido.value, tipoDoc: f.tipoDoc.value, documento: f.documento.value, nacionalidad: f.nacionalidad.value, telefono: f.telefono.value, email: f.email.value, extranjero: f.extranjero.checked, consentimiento: f.consentimiento.checked });
   ui.openModal({
@@ -73,5 +73,6 @@ document.addEventListener('input', e => {
   ui.$('#guestResults').innerHTML = results();
 });
 
+ui.NACIONALIDADES = NACIONALIDADES;
 ui.views.huespedes = { title: 'Huéspedes', section: 'Operación', icon: 'users', render };
 })(window);

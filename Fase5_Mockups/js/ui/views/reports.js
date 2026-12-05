@@ -29,14 +29,19 @@ function results() {
   const a = query(), errors = P.validateRange(a.desde, a.hasta);
   if (Object.keys(errors).length) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>${esc(Object.values(errors)[0])}</span></div>`;
   const r = P.range(a.desde, a.hasta);
-  const rows = r.dias.slice().reverse().map(d => ({ cells: [fmtDate(d.fecha), d.ocupadas, d.operativas, `${d.porcentaje} %`, money(d.facturado), money(d.recaudado)] }));
+  const rows = r.dias.slice().reverse().map(d => ({ cells: [fmtDate(d.fecha), `${d.porcentaje} %<div class="small">${d.ocupadas} de ${d.operativas}</div>`, money(d.facturado), money(d.recaudado), money(d.saldo), money(d.pagos)] }));
+  const page = ui.paginate('report', rows);
+  const card = (icon, label, value, sub, tip) => ui.kpi({ icon, label, value: money(value), money: true, sub, tip });
   return `<div class="kpis three">
       ${ui.kpi({ icon: 'chart', label: 'Ocupación promedio', value: `${r.ocupacion} %`, sub: `${r.nochesOcupadas} de ${r.nochesDisponibles} noches-habitación`, tip: 'Noches ocupadas dividido entre noches disponibles de habitaciones operativas.' })}
-      ${ui.kpi({ icon: 'file', label: 'Facturado', value: money(r.facturado), money: true, sub: 'por fecha de emisión', tip: 'Facturas no anuladas emitidas en el rango.' })}
-      ${ui.kpi({ icon: 'wallet', label: 'Recaudado', value: money(r.recaudado), money: true, sub: 'por fecha de pago', tip: 'Pagos menos devoluciones registrados en el rango.' })}
+      ${card('file', 'Facturado', r.facturado, 'facturas emitidas en el rango', 'Facturas vigentes emitidas en el rango.')}
+      ${card('checkc', 'Recaudado en facturas', r.recaudado, 'de esas facturas', 'Pagos aplicados a las facturas vigentes emitidas en el rango.')}
+      ${card('clock', 'Saldo de facturas', r.saldo, 'facturado menos recaudado', GC.metrics.DEFINITIONS.saldo)}
+      ${card('wallet', 'Pagos recibidos', r.pagos, 'por fecha de pago', 'Dinero que entró en el rango (pagos, abonos y anticipos menos devoluciones).')}
+      ${card('key', 'Anticipos sin facturar', r.anticipos, 'situación a hoy', 'Anticipos y abonos aún no aplicados a ninguna factura vigente.')}
     </div>
-    <p class="small">Recaudo por método: ${r.porMetodo.map(m => `${m.metodo} ${money(m.valor)}`).join(' · ')}</p>
-    ${ui.table({ label: 'Ocupación e ingresos por día', cols: [{ h: 'Fecha' }, { h: 'Ocupadas', num: true }, { h: 'Operativas', num: true }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true }], rows })}`;
+    ${ui.methodBar(r.porMetodo)}
+    ${ui.table({ label: 'Ocupación e ingresos por día', cls: 'dense', cols: [{ h: 'Fecha' }, { h: 'Ocupación', num: true }, { h: 'Facturado', num: true }, { h: 'Recaudado', num: true }, { h: 'Saldo', num: true }, { h: 'Pagos recibidos', num: true }], rows: page.items })}${page.nav}`;
 }
 
 function render() {
@@ -51,6 +56,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'reportForm') return;
   e.preventDefault();
   ui.state.report = { desde: e.target.desde.value, hasta: e.target.hasta.value };
+  ui.state.pages.report = 1;
   ui.refresh();
 });
 

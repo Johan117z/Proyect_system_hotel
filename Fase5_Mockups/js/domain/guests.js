@@ -3,7 +3,8 @@
 'use strict';
 const GC = root.GC;
 const { plural, norm } = GC.util;
-const { assert, throwFirst, command, audit, find } = GC.rules;
+const { assert, throwFirst, command, audit, diff, change, find } = GC.rules;
+const AUDITED = [['nombre', 'Nombres'], ['apellido', 'Apellidos'], ['nacionalidad', 'Nacionalidad'], ['telefono', 'Teléfono'], ['email', 'Correo'], ['extranjero', 'Extranjero'], ['consentimiento', 'Consentimiento', c => `Registrado el ${GC.util.fmtDate(c.fecha)}`]];
 
 const fullName = g => g ? `${g.nombre} ${g.apellido}` : 'Huésped no encontrado';
 const normDoc = v => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -44,9 +45,10 @@ function save(data, id) {
       nacionalidad: d.nacionalidad.trim(), telefono: d.telefono.trim(), email: d.email.trim(), extranjero: !!d.extranjero,
       consentimiento: d.consentimiento ? (prev || { fecha: GC.clock.today() }) : null
     };
+    const cambios = g ? diff(g, fields, AUDITED) : [];
     if (g) Object.assign(g, fields);
     else { g = Object.assign({ id: GC.repo.nextId(db, 'guest'), activo: true }, fields); db.guests.push(g); }
-    audit(db, id ? 'Editar' : 'Crear', 'Huésped', `${fullName(g)} · ${g.tipoDoc} ${g.documento}`);
+    audit(db, id ? 'Editar' : 'Crear', 'Huésped', `${fullName(g)} · ${g.tipoDoc} ${g.documento}`, cambios);
     return g;
   });
 }
@@ -85,7 +87,7 @@ function setActive(id, active) {
     const g = find(db, 'guests', id, 'El huésped');
     if (!active) { const why = deactivateBlockReason(db, id); assert(!why, why); }
     g.activo = active;
-    audit(db, active ? 'Reactivar' : 'Desactivar', 'Huésped', fullName(g));
+    audit(db, active ? 'Reactivar' : 'Desactivar', 'Huésped', fullName(g), change('Activo', active ? 'No' : 'Sí', active ? 'Sí' : 'No'));
   });
 }
 
