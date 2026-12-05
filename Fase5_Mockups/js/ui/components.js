@@ -5,6 +5,11 @@ const GC = root.GC, ui = GC.ui, ico = ui.ico;
 const { esc } = GC.util;
 const $ = (s, el) => (el || document).querySelector(s);
 
+/* ---------- Puntos de quiebre: móvil < 600 · tablet 600-1023 · escritorio >= 1024 ---------- */
+const BREAK = { phone: '(max-width:599.98px)', compact: '(max-width:1023.98px)' };
+const isPhone = () => root.matchMedia(BREAK.phone).matches;
+const isCompact = () => root.matchMedia(BREAK.compact).matches;   // móvil o tablet: interfaz táctil
+
 /* ---------- Estados: siempre icono Y texto ---------- */
 const STATUS = {
   'Disponible': ['disponible', 'checkc'], 'Ocupada': ['ocupada', 'door'], 'Limpieza': ['limpieza', 'sparkle'], 'Mantenimiento': ['mantenimiento', 'wrench'],
@@ -48,17 +53,23 @@ function closeMenu(refocus) {
   pop.remove();
   if (openMenuBtn) { openMenuBtn.setAttribute('aria-expanded', 'false'); if (refocus) openMenuBtn.focus(); openMenuBtn = null; }
 }
+const menuItems = (items, role) => items.map(i => {
+  const why = lockReason(i.act, i.reason);
+  return `<button type="button"${role ? ` role="${role}"` : ''} class="menu-item${i.danger ? ' danger' : ''}" ${attrs(i.act, i.id, why)}>${ico(why ? 'lock' : i.icon || 'right', 15)}<span>${esc(i.label)}${why ? `<small>${esc(why)}</small>` : ''}</span></button>`;
+}).join('');
+// En el teléfono las acciones secundarias se abren como hoja inferior
+function actionSheet(title, items) {
+  openModal({ title, saveLabel: null, cancelLabel: 'Cerrar', body: `<div class="sheet-menu" data-sheet-menu>${menuItems(items)}</div>` });
+}
 function openMenu(button) {
   const same = openMenuBtn === button;
   closeMenu();
   if (same) return;
   const items = menus.get(button.dataset.menu) || [];
+  if (isPhone()) return actionSheet(button.getAttribute('aria-label') || 'Acciones', items);
   const pop = document.createElement('div');
   pop.id = 'menuPop'; pop.className = 'menu-pop'; pop.setAttribute('role', 'menu');
-  pop.innerHTML = items.map(i => {
-    const why = lockReason(i.act, i.reason);
-    return `<button type="button" role="menuitem" class="menu-item${i.danger ? ' danger' : ''}" ${attrs(i.act, i.id, why)}>${ico(why ? 'lock' : i.icon || 'right', 15)}<span>${esc(i.label)}${why ? `<small>${esc(why)}</small>` : ''}</span></button>`;
-  }).join('');
+  pop.innerHTML = menuItems(items, 'menuitem');
   pop.querySelectorAll('[data-tip]').forEach(e => e.removeAttribute('data-tip'));   // el motivo ya se ve en el menú
   (button.closest('.modal') || document.body).appendChild(pop);
   const r = button.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -113,7 +124,7 @@ window.addEventListener('scroll', hideTip, true);
 
 /* ---------- Toasts ---------- */
 const TOAST_ICON = { success: 'checkc', error: 'alert', warn: 'alert', info: 'info' };
-function toast(msg, type) {
+function toast(msg, type, ms) {
   const kind = type || 'info', el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.innerHTML = `<span class="t-ic">${ico(TOAST_ICON[kind], 17)}</span><span class="t-msg">${esc(msg)}</span><button type="button" class="t-x" aria-label="Cerrar aviso">${ico('x', 14)}</button>`;
@@ -121,20 +132,44 @@ function toast(msg, type) {
   const box = $(kind === 'error' ? '#toastsAlert' : '#toasts');
   box.appendChild(el);
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => el.remove(), kind === 'error' ? 8000 : 4500);
+  setTimeout(() => el.remove(), ms || (kind === 'error' ? 8000 : 4500));
 }
 
 /* ---------- Modales accesibles ---------- */
 let modal = null;
+/* El botón «atrás» del teléfono cierra la hoja: al abrir se agrega una entrada al historial (misma URL,
+   funciona con file://) y al cerrar desde la interfaz se retira. */
+let sheetEntry = false, popping = false;
+function pushSheet() {
+  if (sheetEntry || popping || !isCompact()) return;
+  history.pushState({ gcSheet: true }, '');
+  sheetEntry = true;
+}
+function dropSheet() {
+  if (!sheetEntry) return;
+  setTimeout(() => {                       // si en el mismo gesto se abre otra hoja, la entrada se reutiliza
+    if (modal || !sheetEntry) return;
+    sheetEntry = false; popping = true; history.back();
+  }, 0);
+}
+root.addEventListener('popstate', () => {
+  if (popping) { popping = false; if (modal) pushSheet(); return; }
+  if (!sheetEntry) return;
+  sheetEntry = false;
+  if (modal) closeModal();
+});
 function closeModal() {
   if (!modal) return;
   const back = modal.opener;
   modal = null;
   closeMenu(); hideTip();
   $('#modalRoot').innerHTML = '';
+  document.body.classList.remove('has-sheet');
   setBackgroundInert(false);
-  const target = back && back.isConnected ? back : (back && back.dataset && back.dataset.act ? $(`#view [data-act="${back.dataset.act}"]${back.dataset.id ? `[data-id="${back.dataset.id}"]` : ''}`) : null);
+  const again = back && back.dataset && back.dataset.act ? `[data-act="${back.dataset.act}"]${back.dataset.id ? `[data-id="${back.dataset.id}"]` : ''}` : null;
+  const target = back && back.isConnected ? back : again ? $(`#view ${again}`) : null;
   (target || $('#view')).focus({ preventScroll: true });
+  dropSheet();
 }
 const setBackgroundInert = v => ['#app', '#loginScreen'].forEach(s => { const e = $(s); if (e) e.inert = v; });
 
@@ -154,20 +189,36 @@ function paintErrors(form, errors, names) {
   });
 }
 
-/* o: { title, body, saveLabel, cancelLabel, danger, wide, onSave(form), onOpen(form), validate(form) -> {campo: mensaje} } */
+/* Arrastrar el asa o el encabezado hacia abajo cierra la hoja */
+function bindDrag(box) {
+  let from = null, delta = 0;
+  const handles = box.querySelectorAll('.grab,header');
+  handles.forEach(h => {
+    h.addEventListener('pointerdown', e => { if (!isPhone() || e.target.closest('button')) return; from = e.clientY; delta = 0; h.setPointerCapture(e.pointerId); });
+    h.addEventListener('pointermove', e => { if (from === null) return; delta = Math.max(0, e.clientY - from); box.style.transform = `translateY(${delta}px)`; });
+    ['pointerup', 'pointercancel'].forEach(ev => h.addEventListener(ev, () => { if (from === null) return; from = null; box.style.transform = ''; if (delta > 90) closeModal(); }));
+  });
+}
+
+/* o: { title, body, saveLabel, cancelLabel, danger, wide, full (pantalla completa en el teléfono), footerTop, footerExtra,
+        autofocus, onSave(form), onOpen(form), validate(form) -> {campo: mensaje} } */
 function openModal(o) {
   const opener = modal ? modal.opener : document.activeElement;
   const self = { opener };
   modal = self;
   closeMenu(); hideTip();
   const cancel = o.cancelLabel || 'Cancelar', save = o.saveLabel === undefined ? 'Guardar' : o.saveLabel;
-  $('#modalRoot').innerHTML = `<div class="modal-backdrop"><div class="modal${o.wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTitle" tabindex="-1">
+  $('#modalRoot').innerHTML = `<div class="modal-backdrop"><div class="modal${o.wide ? ' wide' : ''}${o.full ? ' full' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTitle" tabindex="-1">
+    <span class="grab" aria-hidden="true"></span>
     <form id="modalForm" novalidate>
       <header><h2 id="mTitle">${esc(o.title)}</h2><button type="button" class="icon-btn" data-modal-cancel aria-label="Cerrar">${ico('x', 18)}</button></header>
       <div class="modal-body">${o.body}<div id="formError" class="form-error" role="alert" hidden></div></div>
-      <footer><button type="button" class="btn btn-ghost" data-modal-cancel>${esc(cancel)}</button>${o.footerExtra || ''}${save ? `<button type="submit" class="btn btn-${o.danger ? 'danger' : 'primary'}">${esc(save)}</button>` : ''}</footer>
+      <footer${o.footerTop ? ' class="has-top"' : ''}>${o.footerTop || ''}<button type="button" class="btn btn-ghost" data-modal-cancel>${esc(cancel)}</button>${o.footerExtra || ''}${save ? `<button type="submit" class="btn btn-${o.danger ? 'danger' : 'primary'}">${esc(save)}</button>` : ''}</footer>
     </form></div></div>`;
   setBackgroundInert(true);
+  document.body.classList.add('has-sheet');
+  pushSheet();
+  bindDrag($('#modalRoot .modal'));
   const f = $('#modalForm'), touched = new Set();
   const paint = (errors, names) => paintErrors(f, errors, names);
   // Los subformularios (data-own-validation) validan sus propios campos
@@ -208,7 +259,9 @@ function openModal(o) {
   $('#modalRoot').querySelectorAll('[data-modal-cancel]').forEach(b => b.addEventListener('click', closeModal));
   if (o.onOpen) o.onOpen(f);
   const first = f.querySelector('.modal-body input:not([readonly]):not([type=hidden]),.modal-body select:not([disabled]),.modal-body textarea');
-  (first || f.querySelector('[data-modal-cancel].btn')).focus();
+  // En el teléfono no se abre el teclado solo: el foco queda en la hoja, salvo que se pida otra cosa
+  if (isPhone() && !o.autofocus) $('#modalRoot .modal').focus({ preventScroll: true });
+  else (first || f.querySelector('[data-modal-cancel].btn')).focus();
 }
 function showError(msg) { const e = $('#formError'); if (e) { e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); } toast(msg, 'error'); }
 document.addEventListener('keydown', e => {
@@ -285,5 +338,5 @@ function attempt(fn, okMessage) {
 // Igual, dentro de un modal: guarda, avisa y repinta; el error lo muestra el propio modal
 const submit = (fn, okMessage) => { const r = fn(); ui.refresh(); if (okMessage) toast(typeof okMessage === 'function' ? okMessage(r) : okMessage, 'success'); };
 
-Object.assign(ui, { paintErrors, pending, moneyInput, amount, setAmount, paginate, filter, $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
+Object.assign(ui, { BREAK, isPhone, isCompact, actionSheet, paintErrors, pending, moneyInput, amount, setAmount, paginate, filter, $, badge, statusClass, statusIcon, action, lockReason, btn, menu, menus, openMenu, closeMenu, table, empty, help, rowActions, hideTip, toast, openModal, closeModal, confirmModal, reasonModal, showError, field, check, input, dateInput, select, options, pick, picked, attempt, submit, hasModal: () => !!modal });
 })(window);

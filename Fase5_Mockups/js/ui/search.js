@@ -21,7 +21,7 @@ function open() {
   if (!GC.auth.user() || ui.hasModal()) return;
   let results = [], index = 0;
   ui.openModal({
-    title: 'Búsqueda global', saveLabel: null, cancelLabel: 'Cerrar',
+    title: ui.isPhone() ? 'Buscar' : 'Búsqueda global', saveLabel: null, cancelLabel: 'Cerrar', full: true, autofocus: true,
     body: '<input name="q" type="text" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" aria-label="Buscar huésped, reserva o habitación" placeholder="Huésped, reserva o habitación" autocomplete="off"><ul class="search-results" id="searchList" role="listbox" aria-label="Resultados"></ul>',
     onOpen: f => {
       const list = ui.$('#searchList');

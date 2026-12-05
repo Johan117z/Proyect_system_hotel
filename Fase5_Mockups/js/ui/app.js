@@ -10,13 +10,11 @@ const visibleViews = () => NAV.filter(k => ui.views[k] && (!ui.views[k].perm || 
 
 const SIDEBAR_KEY = 'gc_sidebar_collapsed';
 const wide = () => window.matchMedia('(min-width:1280px)').matches;
-const phone = () => window.matchMedia('(max-width:767px)').matches;
-// >= 1280 px: según la preferencia guardada; 768-1279: siempre iconos; < 768: menú deslizante
+// >= 1280 px: según la preferencia guardada; 600-1279: siempre iconos; < 600: barra inferior (js/ui/mobile/shell.js)
 const isCollapsed = () => $('#app').classList.contains('collapsed');
 function applyShell() {
-  const collapsed = !phone() && (!wide() || GC.repo.localStorage.getItem(SIDEBAR_KEY) === '1');
+  const collapsed = !ui.isPhone() && (!wide() || GC.repo.localStorage.getItem(SIDEBAR_KEY) === '1');
   $('#app').classList.toggle('collapsed', collapsed);
-  if (!phone()) $('#app').classList.remove('nav-open');
   const b = $('#collapseBtn'), label = collapsed ? 'Expandir menú' : 'Contraer menú';
   b.innerHTML = `<span class="nav-ico">${ui.ico('panel', 18)}</span><span class="nav-label">${label}</span>`;
   b.setAttribute('aria-pressed', collapsed);
@@ -27,10 +25,6 @@ function applyShell() {
 function nameItem(el, label) {
   if (isCollapsed()) { el.setAttribute('aria-label', label); el.dataset.tip = label; }
   else { el.removeAttribute('aria-label'); delete el.dataset.tip; }
-}
-function setDrawer(open) {
-  $('#app').classList.toggle('nav-open', open);
-  $('#menuBtn').setAttribute('aria-expanded', open);
 }
 /* Secciones plegables: lo que elija el usuario manda; las demás se pliegan solas (de abajo hacia arriba)
    cuando la pantalla es tan baja que algún ítem quedaría cortado. */
@@ -97,6 +91,7 @@ function refresh() {
   if (v.afterRender) v.afterRender();
   ui.drawCharts();
   renderNav(); renderUser();
+  if (ui.shellRefresh) ui.shellRefresh();
   syncTopbar();
   window.scrollTo(0, y);
 }
@@ -104,7 +99,6 @@ function go(view) {
   if (!ui.views[view]) return;
   ui.closeModal();
   ui.state.view = view;
-  setDrawer(false);
   refresh();
   window.scrollTo(0, 0);
   $('#view').focus({ preventScroll: true });
@@ -127,8 +121,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b) {
     if (b.getAttribute('aria-disabled') === 'true') return ui.toast(b.dataset.reason, 'warn');
-    const fromMenu = !!b.closest('#menuPop');
-    if (fromMenu) ui.closeMenu(true);
+    if (b.closest('#menuPop')) ui.closeMenu(true);
+    else if (b.closest('[data-sheet-menu]')) ui.closeModal();
     return runAction(b.dataset.act, b.dataset.id);
   }
   if (!e.target.closest('#menuPop')) ui.closeMenu();
@@ -177,13 +171,17 @@ function start() {
   $('#logoutBtn').innerHTML = `${ui.ico('logout', 16)}<span>Salir</span>`;
   $('#logoutBtn').addEventListener('click', () => { logout(); ui.toast('Sesión cerrada', 'info'); });
   $('#nav').addEventListener('click', e => { const s = e.target.closest('[data-section]'); if (s) return toggleSection(s); const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
-  $('#menuBtn').innerHTML = ui.ico('menu', 20);
-  $('#menuBtn').addEventListener('click', () => { const open = !$('#app').classList.contains('nav-open'); setDrawer(open); if (open) setTimeout(() => { const f = $('#nav button'); if (f) f.focus(); }, 200); });
-  $('#scrim').addEventListener('click', () => setDrawer(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('nav-open')) { setDrawer(false); $('#menuBtn').focus(); } });
   $('#collapseBtn').addEventListener('click', () => { GC.repo.localStorage.setItem(SIDEBAR_KEY, $('#app').classList.contains('collapsed') ? '0' : '1'); applyShell(); ui.drawCharts(); });
-  ['(min-width:1280px)', '(max-width:767px)'].forEach(q => window.matchMedia(q).addEventListener('change', applyShell));
-  $('#searchBtn').innerHTML = `${ui.ico('search', 16)}<span>Buscar</span><kbd>Ctrl K</kbd>`;
+  window.matchMedia('(min-width:1280px)').addEventListener('change', applyShell);
+  // Al cruzar un punto de quiebre cambia la forma de cada pantalla; no se repinta si se está escribiendo en ella
+  Object.values(ui.BREAK).forEach(q => window.matchMedia(q).addEventListener('change', () => {
+    if ($('#app').hidden) return;
+    const el = document.activeElement;
+    ui.closeMenu();
+    if (el && $('#view').contains(el) && el.matches('input,textarea,select')) applyShell(); else { applyShell(); refresh(); }
+  }));
+  ui.initShell();
+  $('#searchBtn').innerHTML = `${ui.ico('search', 18)}<span>Buscar</span><kbd>Ctrl K</kbd>`.replace('width="18" height="18"', 'width="16" height="16"');
   $('#searchBtn').addEventListener('click', ui.openSearch);
   // Sincronización entre pestañas: un formulario abierto apunta a datos viejos, así que se cierra
   window.addEventListener('storage', e => {

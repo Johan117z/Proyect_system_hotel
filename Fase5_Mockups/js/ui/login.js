@@ -61,7 +61,7 @@ function tick() {
   if (!GC.auth.session) return;
   const idle = Date.now() - last;
   if (idle >= limit()) expire();
-  else if (!warned && limit() - idle <= 60000) { warned = true; ui.toast('Su sesión se cerrará en menos de un minuto por inactividad', 'warn'); }
+  else if (!warned && limit() - idle <= 60000) { warned = true; ui.toast('Su sesión se cerrará en menos de un minuto por inactividad', 'warn', ui.isCompact() ? 55000 : 0); }
 }
 
 function initLogin() {
