@@ -66,7 +66,7 @@ public class System_hotel {
             System.out.println("4. Listar ocupadas");
             System.out.println("5. Listar en mantenimiento/limpieza");
             System.out.println("6. Modificar tarifa");
-            System.out.println("7. Modificar tipo y capacidad");
+            System.out.println("7. Modificar tipo, capacidad y precios");
             System.out.println("8. Cambiar estado (habilitar o enviar a mantenimiento)");
             System.out.println("9. Eliminar habitación");
             System.out.println("0. Volver");

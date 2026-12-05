@@ -24,6 +24,13 @@ public final class AdditionalService {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("El valor del servicio debe ser mayor que cero.");
         }
+        if (amount.compareTo(Room.MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("El valor del servicio no puede superar "
+                    + ConsoleUtils.formatCop(Room.MAX_AMOUNT) + ".");
+        }
+        if (Room.hasExtraDecimals(amount)) {
+            throw new IllegalArgumentException("El valor del servicio admite máximo dos decimales.");
+        }
         this.description = description.trim();
         this.amount = amount;
         this.registeredAt = LocalDateTime.now();

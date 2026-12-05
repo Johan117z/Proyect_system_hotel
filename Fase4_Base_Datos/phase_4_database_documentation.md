@@ -66,6 +66,8 @@ Inheritance is mapped as a **single table**: `type` acts as the discriminator co
 
 Index `ix_reservations_overlap (room_id, status, check_in_date, check_out_date)` supports the RN-05 / RN-07 overlap query.
 
+Triggers `trg_reservations_no_overlap_insert` and `trg_reservations_no_overlap_update` reject overlapping `PENDING` / `ACTIVE` reservations of the same room (RN-05); the update trigger also rejects `COMPLETED` without a paid invoice (RN-09). They do not lock rows, so concurrent sessions are still not covered (risk R-04).
+
 ### 4. `additional_services` — class `AdditionalService`
 
 | Column | Type | Constraints | Description |
@@ -76,7 +78,7 @@ Index `ix_reservations_overlap (room_id, status, check_in_date, check_out_date)`
 | `amount` | DECIMAL(10,2) | NOT NULL, > 0 | Value (COP) |
 | `registered_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Registration date |
 
-Trigger `trg_services_not_invoiced` rejects new services for a stay that already has an invoice (RN-12).
+Triggers `trg_services_not_invoiced`, `trg_services_no_update` and `trg_services_no_delete` reject adding, changing or removing services of a stay that already has an invoice (RN-12).
 
 ### 5. `invoices` — class `Invoice`
 
@@ -93,7 +95,7 @@ Issued while the reservation is `ACTIVE`, before check-out.
 | `total_amount` | DECIMAL(12,2) | CHECK = days × rate + fee + services | Total (COP), RN-11 |
 | `issue_date` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Issue timestamp |
 
-Triggers `trg_invoices_no_update` and `trg_invoices_no_delete` enforce **RN-12 (invoice immutability)**.
+Triggers `trg_invoices_no_update` and `trg_invoices_no_delete` enforce **RN-12 (invoice immutability)**. `trg_invoices_active_stay` only allows invoicing an `ACTIVE` reservation (RF-14), with the nights of the reservation and the sum of its registered services (RN-11).
 
 ### 6. `payments` — class `Payment`, enum `PaymentMethod`
 
@@ -107,7 +109,7 @@ Kept apart from `invoices` so invoices stay immutable. A paid invoice means the 
 | `method` | ENUM('CASH','CARD','TRANSFER') | NOT NULL | Payment method |
 | `paid_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | Payment date |
 
-Trigger `trg_payments_full_amount` rejects a payment that does not match the invoice total.
+Trigger `trg_payments_full_amount` rejects a payment that does not match the invoice total; `trg_payments_no_update` and `trg_payments_no_delete` keep registered payments unchanged (RN-09).
 
 ## 🧪 Seed Data
 
@@ -115,7 +117,7 @@ Same rooms and guests as `System_hotel.loadSeedData` (Java) and the Phase 5 prot
 
 - **Rooms:** 101 SINGLE $120.000 · 102 DOUBLE $200.000 · 201 SUITE $350.000 + $50.000 fee · 202 SINGLE $120.000 in `MAINTENANCE`.
 - **Guests:** Carlos Pérez, Ana María Gómez, Luis Fernando Torres.
-- **History:** `RES-2026-001` (Suite 201, 5 nights) with a Lavandería service of $30.000, invoice of **$1.830.000** (5 × 350.000 + 50.000 + 30.000) paid by card, and `COMPLETED`. `RES-2026-002` is a future `PENDING` reservation.
+- **History:** reservation `001` (Suite 201, 5 nights, ended 5 days before the script is run) with a Lavandería service of $30.000, invoice of **$1.830.000** (5 × 350.000 + 50.000 + 30.000) paid by card, and `COMPLETED`. Reservation `002` (room 101, 3 nights from the day the script is run) is `PENDING`. Dates are relative to `CURDATE()` and the year in each `RES-YYYY-NNN` code follows its check-in date.
 
 The history rows are inserted in the real order of the flow (stay `ACTIVE` → service → invoice → payment → `COMPLETED`) so the triggers accept them.
 
@@ -131,6 +133,8 @@ The history rows are inserted in the real order of the flow (stay `ACTIVE` → s
 | 2.1 | Added `payments` + `trg_payments_full_amount` | HU-13 / RN-09: check-out requires a settled account |
 | 2.1 | Added `guests.is_active` | HU-07 logical delete (RN-04) |
 | 2.1 | `trg_services_not_invoiced` | No services after the invoice is issued (RN-12) |
+| 2.1 | Triggers for date overlap, invoicing only active stays, and unchangeable services and payments | RN-05, RF-14, RN-12 and RN-09 enforced in the database |
+| 2.1 | Seed dates relative to `CURDATE()` | The pending reservation no longer expires |
 | 2.1 | Rule codes renamed (`BR-xx` → `RN-xx`) | One rule list, as in the SRS v2.0 |
 
 ## 🚀 Deployment & Execution Instructions

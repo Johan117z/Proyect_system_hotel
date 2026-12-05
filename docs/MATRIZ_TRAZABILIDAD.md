@@ -14,7 +14,7 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | Habitación después del check-out | `MAINTENANCE` (RN-10); el recepcionista la habilita como `AVAILABLE` |
 | Código de reserva | `RES-AAAA-NNN` (`reservations.reservation_code`) |
 | Flujo de cobro | Servicios durante la estadía → factura (reserva `ACTIVE`) → pago total → check-out |
-| Total de la factura | noches de la reserva × tarifa + cargo extra Suite + servicios adicionales (RN-11) |
+| Total de la factura | noches de la reserva × tarifa + cargo extra Suite (fijados en el check-in) + servicios adicionales (RN-11) |
 | Factura | Inmutable, una por estadía; no se anula ni se elimina (RN-12) |
 | Dinero | `BigDecimal` en Java, `DECIMAL` en BD; mostrado como `$ 1.830.000 COP` |
 | Documento / teléfono | 6 a 10 dígitos / 10 dígitos |
@@ -37,7 +37,7 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | HU-11 Consultar disponibilidad | RF-11 | RN-07 | CU-02 | `ReservationService.getAvailableRooms` | Consulta de referencia RN-05/RN-07 | Disponibilidad |
 | HU-12 Check-in | RF-12 | RN-08, RN-15 | CU-03 | `ReservationService.checkIn`, `Reservation.checkIn(today)` | `reservations.status = ACTIVE`, `rooms.status = OCCUPIED` | Estadías → Check-in |
 | HU-13 Check-out | RF-13 | RN-09, RN-10, RN-15 | CU-03 | `ReservationService.checkOut`, `Reservation.checkOut` | `payments` (cuenta saldada), `rooms.status = MAINTENANCE` | Estadías → Check-out |
-| HU-14 Generar factura | RF-14 | RN-11, RN-12 | CU-03 | `BillingService.addService`, `BillingService.generateInvoice`, `BillingService.registerPayment`, `Invoice`, `Payment` | `additional_services`, `invoices`, `payments`, `ck_invoices_total`, triggers | Estadías → Servicio / Factura / Cobrar; Facturación |
+| HU-14 Generar factura | RF-14 | RN-11, RN-12 | CU-03 | `BillingService.addService`, `BillingService.generateInvoice`, `BillingService.registerPayment`, `Invoice`, `Payment` | `additional_services`, `invoices`, `payments`, `ck_invoices_total`, `trg_invoices_active_stay` y demás triggers | Estadías → Servicio / Factura / Cobrar; Facturación |
 
 ## 3. Reglas de negocio
 
@@ -47,15 +47,15 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | RN-02 | No eliminar habitación ocupada o con reservas futuras | `RoomService.delete` | FK `RESTRICT` |
 | RN-03 | Documento de huésped único | `GuestService.register` | `uq_guests_document` |
 | RN-04 | No eliminar huésped con hospedaje activo, reservas vigentes o facturas sin pagar | `GuestService.delete` | Consulta de referencia al final del script |
-| RN-05 | Sin cruce de fechas; salida exclusiva | `Reservation.overlaps`, `ReservationService.create` | `ck_reservations_dates`, `ix_reservations_overlap` |
+| RN-05 | Sin cruce de fechas; salida exclusiva | `Reservation.overlaps`, `ReservationService.create` | `ck_reservations_dates`, `ix_reservations_overlap`, `trg_reservations_no_overlap_*` |
 | RN-06 | Cancelar libera las fechas | `Reservation.cancel` + `ReservationStatus.blocksRoom` | `status = CANCELLED` |
 | RN-07 | Disponibilidad excluye cruces y mantenimiento | `ReservationService.getAvailableRooms` | Consulta de referencia |
 | RN-08 | Check-in: reserva pendiente, dentro de su periodo, habitación disponible → Ocupada | `Reservation.checkIn` | — |
-| RN-09 | Check-out exige la cuenta saldada | `ReservationService.checkOut` | `payments`, `trg_payments_full_amount` |
+| RN-09 | Check-out exige la cuenta saldada | `ReservationService.checkOut` | `payments`, `trg_payments_full_amount`, `trg_payments_no_update/delete`, `trg_reservations_no_overlap_update` (exige pago al completar) |
 | RN-10 | Después del check-out, habitación en Mantenimiento/Limpieza | `Reservation.checkOut` | `rooms.status` |
-| RN-11 | Total = noches × tarifa + cargo extra Suite + servicios | `Invoice`, `Room.calculatePrice` | `ck_invoices_total` |
-| RN-12 | Factura inmutable y única por estadía | `Invoice` (campos `final`), `BillingService.generateInvoice`, `BillingService.addService` | `uq_invoices_reservation`, `trg_invoices_no_update/delete`, `trg_services_not_invoiced` |
-| RN-13 | No reservar en el pasado ni en mantenimiento | `ReservationService.create`, `Room.isBookable` | — |
+| RN-11 | Total = noches × tarifa + cargo extra Suite (fijados en el check-in) + servicios | `Reservation.checkIn`, `Invoice`, `Room.calculatePrice` | `ck_invoices_total`, `trg_invoices_active_stay` |
+| RN-12 | Factura inmutable y única por estadía | `Invoice` (campos `final`), `BillingService.generateInvoice`, `BillingService.addService` | `uq_invoices_reservation`, `trg_invoices_no_update/delete`, `trg_services_not_invoiced`, `trg_services_no_update/delete` |
+| RN-13 | No reservar en el pasado, a más de 2 años, por más de 365 noches ni en mantenimiento | `ReservationService.create`, `Room.isBookable` | — |
 | RN-14 | Cambio de tipo solo sin reservas pendientes o activas | `RoomService.changeType` | — |
 | RN-15 | `OCCUPIED` solo por check-in / check-out | `RoomService.changeStatus` | — |
 

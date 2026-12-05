@@ -31,7 +31,7 @@ java -cp target/classes com.mycompany.system_hotel.System_hotel
 
 | Main menu | Options | User stories |
 | :--- | :--- | :--- |
-| 1. Habitaciones | Register, list (all / available / occupied / maintenance), change rate, change type and capacity, change status, delete | HU-01 to HU-04 |
+| 1. Habitaciones | Register, list (all / available / occupied / maintenance), change rate, change type, capacity and prices, change status, delete | HU-01 to HU-04 |
 | 2. Huéspedes | Register, search by name / last name / document, update, delete, list | HU-05 to HU-08 |
 | 3. Reservas y disponibilidad | Create, availability by dates, list, cancel | HU-09 to HU-11 |
 | 4. Estadía | Check-in, register additional service, view account, check-out | HU-12, HU-13 |
@@ -42,9 +42,9 @@ Every submenu has `0. Volver`; deleting and cancelling ask for confirmation (RNF
 
 ## 🔁 Stay flow
 
-1. **Check-in** of a pending reservation, from its check-in date until the night before check-out → reservation `ACTIVE`, room `OCCUPIED`.
+1. **Check-in** of a pending reservation, from its check-in date until the night before check-out → reservation `ACTIVE`, room `OCCUPIED`. The nightly rate and Suite extra fee are fixed at this moment.
 2. **Additional services** registered during the stay.
-3. **Invoice**: reservation nights × rate + Suite extra fee + services. One invoice per stay; it cannot be changed.
+3. **Invoice**: reservation nights × rate + Suite extra fee (both as fixed at check-in) + services. One invoice per stay; it cannot be changed.
 4. **Payment** of the full invoice (Efectivo, Tarjeta or Transferencia) → account settled.
 5. **Check-out** (only with the account settled) → reservation `COMPLETED`, room `MAINTENANCE` (Mantenimiento/Limpieza).
 6. After cleaning, the receptionist sets the room back to `AVAILABLE`.
@@ -73,6 +73,14 @@ Every submenu has `0. Volver`; deleting and cancelling ask for confirmation (RNF
 | `BusinessRuleException` / `EntityNotFoundException` | Exceptions | Rule violation (with its rule code) / missing entity |
 | `ConsoleUtils` | Utility | Validated input (numbers, COP amounts, dd/mm/aaaa dates, confirmation) and formatting |
 | `System_hotel` | Main | Console menu; reads input and shows results |
+
+## 💰 Amount Limits
+
+Same as the database columns: a rate, Suite extra fee, service or the sum of a stay's services cannot exceed $ 99.999.999,99, and check-in is rejected if the lodging would not fit in an invoice total ($ 9.999.999.999,99).
+
+## 📅 Reservation Limits
+
+The arrival date cannot be in the past or more than 2 years ahead, and a reservation lasts at most 365 nights (RN-13).
 
 ## 🧪 Seed Data
 
