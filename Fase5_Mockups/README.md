@@ -92,15 +92,55 @@ El tope de 99 habitaciones por piso viene del esquema de numeración. No se pued
 
 La bombilla de la barra superior y del inicio de sesión cambia el tema: encendida es claro, apagada es oscuro. La elección se guarda; si nunca se eligió, se sigue `prefers-color-scheme`. Con `prefers-reduced-motion` el cambio es instantáneo. El revelado circular usa View Transitions; en navegadores sin esa función hay un fundido. Lo impreso sale siempre en tema claro.
 
+## Versión móvil
+
+La misma base de código y las mismas reglas de negocio; en pantallas pequeñas cambian la navegación y la forma de presentar cada módulo.
+
+### Puntos de quiebre
+
+| Ancho | Interfaz |
+| :--- | :--- |
+| Menos de 600 px (móvil) | Barra inferior, barra superior compacta, tarjetas, hojas inferiores y botón flotante |
+| 600 a 1023 px (tablet) | Barra lateral como riel de iconos, tablas con menos columnas y controles táctiles |
+| 1024 px o más (escritorio) | Sin cambios respecto de la versión anterior |
+
+### Patrones
+
+- **Navegación:** Panel, Reservas, Estadías, Habitaciones y «Más» (el resto, según el rol). La búsqueda se abre a pantalla completa; el menú de usuario muestra el rol, cierra la sesión y, solo al administrador, restablece la demo con confirmación.
+- **Hojas inferiores:** los diálogos y los menús «⋯» se abren desde abajo; los folios, la factura y la búsqueda ocupan toda la pantalla. El botón «atrás» del teléfono cierra la hoja (historial del navegador, compatible con `file://`).
+- **Listas:** las tablas pasan a tarjetas con los datos principales, un estado con ícono y texto, una acción principal y el resto en «⋯». Los filtros son una búsqueda, chips rápidos y una hoja «Filtros».
+- **Sin hover:** los botones bloqueados muestran el motivo escrito y las «i» abren la definición al tocar.
+- **Entradas:** letra de 16 px, teclados de teléfono e importes, selector de fecha nativo, medios de pago como botones y pago dividido. Teléfonos y correos son enlaces `tel:` y `mailto:`.
+- **Calendario:** vista «Día» por defecto (cambia con botones o deslizando) y vista «Semana» con la columna de habitación fija y desplazamiento dentro de su caja.
+- **Administración:** Usuarios, Tarifas y configuración, Auditoría y Reportes funcionan en el teléfono, simplificados y orientados a la lectura.
+- **Táctil y accesibilidad:** controles de 44 × 44 px como mínimo (recomendación de diseño táctil; WCAG 2.2 AA pide 24 px), zonas seguras, alturas en `dvh` y tamaños de letra en `rem`.
+
+Los estilos móviles están en `css/mobile.css`, dentro de media queries; las pantallas de teléfono, en `js/ui/mobile/`.
+
+### Límites conocidos
+
+- Solo se verificó con emulación en Chrome sin ventana. **No se probó** en teléfonos ni tabletas reales, en Safari de iOS, en Firefox, con lectores de pantalla móviles (TalkBack, VoiceOver), ni con teclado virtual, muesca o barra de gestos reales.
+- En la vista «Semana» del calendario los nombres largos se recortan dentro de las barras; el nombre completo está en la vista «Día» y al tocar la barra.
+- Las filas de chips se desplazan en horizontal dentro de su caja: la última opción puede quedar parcialmente a la vista.
+- Los rótulos de la barra inferior no crecen más allá de 12 px al ampliar el texto.
+- El botón flotante puede cubrir parte de la lista mientras se desplaza; al final hay espacio reservado para que nada quede debajo.
+- Con texto al 200 % en tablet, las tablas anchas se desplazan dentro de su caja.
+- El escritorio se ve igual con el tamaño de letra por defecto (16 px). Como las letras pasaron a `rem`, ahora también responde si la persona elige otro tamaño en el navegador.
+
+### Mejora futura
+
+La instalación como aplicación (manifiesto, service worker y uso sin conexión) requiere servir la aplicación por HTTPS junto con un backend; con `file://` no funciona y no se incluyó.
+
 ## Estructura
 
 ```
 index.html
-css/        tokens.css · app.css · print.css
+css/        tokens.css · app.css · mobile.css · print.css
 js/config/  parámetros y matriz de permisos
 js/data/    repositorio único (repository.js) y datos de demostración
 js/domain/  reglas de negocio, sin acceso al DOM
-js/ui/      componentes y pantallas
+js/ui/      componentes y pantallas (mobile/: navegación y pantallas del teléfono)
+capturas-movil/  capturas a 390 × 844 para revisión
 tests/
 ```
 
@@ -127,6 +167,14 @@ node tests/browser.js
 ```
 
 Recorre los flujos y revisa desbordes, texto cortado y tamaño de controles con ambos roles y temas a 1280, 1024, 768 y 375 px. Con `--capturas CARPETA` guarda imágenes. La misma revisión puede hacerse a mano pegando `tests/ui-check.js` en la consola y ejecutando `await uiCheck()`.
+
+Versión móvil sobre `file://`: ocho tamaños de pantalla (de 360 × 640 a 1024 × 768), texto al 200 %, ambos roles y temas, y flujos completos con toques simulados:
+
+```powershell
+node tests/mobile.js
+```
+
+Revisa desplazamiento horizontal, texto cortado, controles menores de 44 px, campos sin etiqueta, importes abreviados y errores de consola. Con `--capturas capturas-movil` regenera las imágenes.
 
 ## Pendiente de validación normativa [Citar fuente aquí]
 

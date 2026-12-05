@@ -1,5 +1,21 @@
 # Cambios del prototipo (Fase 5)
 
+## 3.1.0 — 2026-12-05
+
+### Versión móvil
+- Puntos de quiebre unificados: móvil (menos de 600 px), tablet (600 a 1023 px) y escritorio (1024 px o más, sin cambios).
+- Barra inferior según el rol, barra superior compacta, botón flotante y hojas inferiores que se cierran con «atrás»; reemplazan al menú lateral desplegable.
+- Pantallas propias para el teléfono en todos los módulos: tarjetas, filtros en hoja, cuenta y factura a pantalla completa, calendario por día y por semana.
+- Motivos de bloqueo escritos, definiciones al tocar, medios de pago como botones con pago dividido y enlaces para llamar o escribir.
+- Controles de 44 px, zonas seguras, orientación horizontal y texto ampliado al 200 %; tamaños de letra en `rem`.
+
+### Reglas y datos
+- Pago dividido atómico sobre una estadía abierta: si un valor no es válido, no se registra ninguno.
+
+### Pruebas
+- 45 pruebas de reglas y datos; nueva batería móvil (`tests/mobile.js`) y capturas en `capturas-movil/`.
+- No se probó en dispositivos reales, Safari de iOS ni lectores de pantalla móviles.
+
 ## 3.0.0 — 2026-12-05
 
 ### Capacidad y modelo
