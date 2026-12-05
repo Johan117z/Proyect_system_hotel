@@ -86,7 +86,7 @@ function rowFor(db, r) {
     primary = btn({ act: 'stay.folio', id: GC.billing.stayOfReservation(db, r.id).id, label: 'Ver cuenta', icon: 'wallet' });
   } else primary = btn({ act: 'res.detail', id: r.id, label: 'Ver', icon: 'eye' });
   const room = db.rooms.find(x => x.id === r.habitacionId);
-  return { cells: [`<strong>${esc(GC.guests.name(db, r.huespedId))}</strong><div class="small">${V.code(r)} · ${plural(r.numHuespedes, 'huésped', 'huéspedes')}</div>`, esc(room.numero), `${fmtDate(r.entrada)}<div class="small">a ${fmtDate(r.salida)}</div>`, V.nights(r), money(r.totalEstimado),
+  return { cells: [`<strong>${esc(GC.guests.name(db, r.huespedId))}</strong><div class="small">${V.code(r)} · ${plural(r.numHuespedes, 'huésped', 'huéspedes')}</div>`, esc(room.numero), `<span class="nowrap">${fmtDate(r.entrada)}</span><div class="small nowrap">a ${fmtDate(r.salida)}</div>`, V.nights(r), money(r.totalEstimado),
     `<div class="chips">${badge(r.estado)}${V.isExpired(r) ? badge('Vencida') : ''}</div>`, ui.rowActions(primary + (r.estado === 'Pendiente' || r.estado === 'En estadía' ? menu(items, `Más acciones de ${V.code(r)}`) : ''))] };
 }
 

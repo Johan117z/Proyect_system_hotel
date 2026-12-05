@@ -24,13 +24,12 @@ function results() {
     return { cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">${esc(r.tipo)} · capacidad ${r.capacidad}</div>`,
       badge(x.disponible ? 'Disponible' : 'No disponible') + (x.motivo ? `<div class="small">${esc(x.motivo)}</div>` : ''),
       badge(x.estadoHoy),
-      x.disponible ? money(q.alojamiento) : '—', x.disponible ? money(q.cargoExtra) : '—',
-      x.disponible ? `<b>${money(q.total)}</b>` : '—',
-      x.disponible ? ui.rowActions(btn({ act: 'avail.reserve', id: r.id, label: 'Reservar', icon: 'calendar', variant: 'primary' }) + btn({ act: 'avail.quote', id: r.id, label: 'Desglose', icon: 'file' })) : ''] };
+      x.disponible ? `<b>${money(q.total)}</b><div class="small">Alojamiento ${money(q.alojamiento)}</div>${q.cargoExtra ? `<div class="small">Cargo extra ${money(q.cargoExtra)}</div>` : ''}` : '—',
+      x.disponible ? ui.rowActions(btn({ act: 'avail.reserve', id: r.id, label: 'Reservar', icon: 'calendar', variant: 'primary' }) + btn({ act: 'avail.quote', id: r.id, icon: 'file', tip: 'Ver desglose de la cotización', aria: `Ver desglose de la habitación ${r.numero}` })) : ''] };
   });
   const n = GC.util.diffDays(a.entrada, a.salida);
   return `<p class="small" role="status">${plural(free, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(a.entrada)} al ${fmtDate(a.salida)} (${plural(n, 'noche', 'noches')}). La habitación queda libre el día de salida.</p>` +
-    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy' }, { h: 'Alojamiento', num: true }, { h: 'Cargo extra', num: true }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' });
+    ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy' }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' });
 }
 
 function render() {

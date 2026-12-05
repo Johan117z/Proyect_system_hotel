@@ -35,13 +35,13 @@ function greeting() { const h = new Date().getHours(); return h < 12 ? 'Buenos d
 
 function render() {
   const db = GC.repo.db, d = M.dashboard(db), D = M.DEFINITIONS, u = GC.auth.user();
-  const trend = d.tendencia === 0 ? 'Igual que ayer' : `${d.tendencia > 0 ? '▲' : '▼'} ${Math.abs(d.tendencia)} puntos frente a ayer`;
+  const trend = d.tendencia === 0 ? 'Igual que ayer' : `${d.tendencia > 0 ? '▲' : '▼'} ${plural(Math.abs(d.tendencia), 'punto', 'puntos')} frente a ayer`;
   const kpis = [
     kpi({ icon: 'chart', label: 'Ocupación', value: `${d.ocupacion} %`, sub: trend, tip: D.ocupacion }),
     kpi({ icon: 'checkc', label: 'Disponibles', value: d.disponibles, sub: `de ${plural(d.operativas, 'habitación operativa', 'habitaciones operativas')}`, tip: D.disponibles }),
     kpi({ icon: 'users', label: 'Huéspedes en casa', value: d.enCasa, sub: plural(GC.stays.active(db).length, 'estadía activa', 'estadías activas'), tip: D.enCasa }),
-    kpi({ icon: 'arrowin', label: 'Llegadas de hoy', value: d.llegadas.length, sub: plural(d.llegadas.filter(r => r.estado === 'Pendiente').length, 'por ingresar', 'por ingresar'), tip: D.llegadas }),
-    kpi({ icon: 'arrowout', label: 'Salidas de hoy', value: d.salidas.length, sub: plural(d.salidas.filter(s => s.estado === 'Activa').length, 'por salir', 'por salir'), tip: D.salidas }),
+    kpi({ icon: 'arrowin', label: 'Llegadas de hoy', value: d.llegadas.length, sub: `${d.llegadas.filter(r => r.estado === 'Pendiente').length} por ingresar`, tip: D.llegadas }),
+    kpi({ icon: 'arrowout', label: 'Salidas de hoy', value: d.salidas.length, sub: `${d.salidas.filter(s => s.estado === 'Activa').length} por salir`, tip: D.salidas }),
     kpi({ icon: 'file', label: 'Saldo de facturas', value: money(d.porCobrar.facturas), money: true, sub: 'Por cobrar: facturado', tip: D.porCobrar }),
     kpi({ icon: 'wallet', label: 'Cuentas abiertas', value: money(d.porCobrar.cuentas), money: true, sub: 'Por cobrar: sin facturar', tip: D.porCobrar }),
     kpi({ icon: 'sparkle', label: 'Limpieza y mantenimiento', value: `${d.limpieza} / ${d.mantenimiento}`, sub: 'limpieza / mantenimiento', tip: 'Habitaciones en limpieza y en mantenimiento hoy.' })
