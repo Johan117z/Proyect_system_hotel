@@ -167,7 +167,7 @@ function guestResults(db, list, page) {
   });
   return `<p class="small" role="status">${plural(list.length, 'huésped encontrado', 'huéspedes encontrados')}</p>${cards('Huéspedes', items, ui.state.guestQuery ? 'Sin resultados para la búsqueda' : 'No hay huéspedes registrados')}${page.nav}`;
 }
-const guests = results => `<div class="m-bar">${M.searchField('guestSearch', ui.state.guestQuery, 'Buscar huésped', 'Documento o nombre')}${M.filterButton('huespedes')}</div><div id="guestResults">${results}</div>`;
+const guests = results => `<div class="m-bar">${M.searchField('guestSearch', ui.state.guestQuery, 'Buscar por nombre o documento', '')}${M.filterButton('huespedes')}</div><div id="guestResults">${results}</div>`;
 M.registerFilters('huespedes', { clear: { showInactiveGuests: false }, body: () => M.checkFilter('showInactiveGuests', 'Ver huéspedes desactivados') });
 
 /* ---------- Disponibilidad ---------- */

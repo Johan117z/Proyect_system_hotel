@@ -199,6 +199,14 @@ function paintErrors(form, errors, names) {
   });
 }
 
+function fitSheet() {
+  const box = $('#modalRoot .modal');
+  if (!box || !isCompact()) return;
+  box.classList.remove('flow');
+  const foot = box.querySelector('footer');
+  box.classList.toggle('flow', foot.offsetHeight > box.clientHeight * 0.45);
+}
+root.addEventListener('resize', fitSheet);
 /* Arrastrar el asa o el encabezado hacia abajo cierra la hoja */
 function bindDrag(box) {
   let from = null, delta = 0;
@@ -268,6 +276,7 @@ function openModal(o) {
   });
   $('#modalRoot').querySelectorAll('[data-modal-cancel]').forEach(b => b.addEventListener('click', closeModal));
   if (o.onOpen) o.onOpen(f);
+  fitSheet();
   const first = f.querySelector('.modal-body input:not([readonly]):not([type=hidden]),.modal-body select:not([disabled]),.modal-body textarea');
   // En el teléfono no se abre el teclado solo: el foco queda en la hoja, salvo que se pida otra cosa
   if (isPhone() && !o.autofocus) $('#modalRoot .modal').focus({ preventScroll: true });
