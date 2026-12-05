@@ -81,13 +81,13 @@ function render() {
   const rows = list.map(r => {
     const st = r.activo === false ? 'Desactivado' : R.statusToday(r);
     const m = r.mantenimiento && r.mantenimiento.hasta >= GC.clock.today() ? `<div class="small">Mantenimiento ${fmtDate(r.mantenimiento.desde)} a ${fmtDate(r.mantenimiento.hasta)}: ${esc(r.mantenimiento.motivo)}</div>` : '';
-    return { cls: r.activo === false ? 'inactive' : '', cells: [`<strong class="room-no">${esc(r.numero)}</strong>`, r.piso, esc(r.tipo), plural(r.capacidad, 'huésped', 'huéspedes'), money(r.tarifa),
+    return { cls: r.activo === false ? 'inactive' : '', cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">Piso ${r.piso}</div>`, `${esc(r.tipo)}<div class="small">Capacidad: ${r.capacidad}</div>`, money(r.tarifa),
       r.cargoExtra ? `${money(r.cargoExtra)}<div class="small">por estadía</div>` : '—', badge(st) + m, ui.rowActions(actions(db, r))] };
   });
   return `<div class="view-head"><p class="lead">${plural(R.active(db).length, 'habitación activa', 'habitaciones activas')}</p>
       <div class="toolbar"><label class="inline-check"><input type="checkbox" data-state="showInactiveRooms"${ui.state.showInactiveRooms ? ' checked' : ''}> Ver desactivadas</label>
       ${btn({ act: 'room.new', label: 'Nueva habitación', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
-    ${table({ label: 'Habitaciones', cols: [{ h: 'Número' }, { h: 'Piso', num: true }, { h: 'Tipo' }, { h: 'Capacidad', num: true }, { h: 'Tarifa por noche', num: true }, { h: 'Cargo extra', num: true }, { h: 'Estado hoy' }, { h: '', actions: true }], rows, empty: 'No hay habitaciones registradas' })}`;
+    ${table({ label: 'Habitaciones', cols: [{ h: 'Habitación' }, { h: 'Tipo' }, { h: 'Tarifa por noche', num: true }, { h: 'Cargo extra', num: true }, { h: 'Estado hoy' }, { h: '', actions: true }], rows, empty: 'No hay habitaciones registradas' })}`;
 }
 
 ui.views.habitaciones = { title: 'Habitaciones', section: 'Operación', icon: 'bed', render };

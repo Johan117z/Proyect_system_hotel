@@ -30,7 +30,7 @@ function results() {
   if (Object.keys(errors).length) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>${esc(Object.values(errors)[0])}</span></div>`;
   const r = P.range(a.desde, a.hasta);
   const rows = r.dias.slice().reverse().map(d => ({ cells: [fmtDate(d.fecha), d.ocupadas, d.operativas, `${d.porcentaje} %`, money(d.facturado), money(d.recaudado)] }));
-  return `<div class="kpis">
+  return `<div class="kpis three">
       ${ui.kpi({ icon: 'chart', label: 'Ocupación promedio', value: `${r.ocupacion} %`, sub: `${r.nochesOcupadas} de ${r.nochesDisponibles} noches-habitación`, tip: 'Noches ocupadas dividido entre noches disponibles de habitaciones operativas.' })}
       ${ui.kpi({ icon: 'file', label: 'Facturado', value: money(r.facturado), money: true, sub: 'por fecha de emisión', tip: 'Facturas no anuladas emitidas en el rango.' })}
       ${ui.kpi({ icon: 'wallet', label: 'Recaudado', value: money(r.recaudado), money: true, sub: 'por fecha de pago', tip: 'Pagos menos devoluciones registrados en el rango.' })}

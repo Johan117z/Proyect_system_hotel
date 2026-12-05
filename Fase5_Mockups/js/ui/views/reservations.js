@@ -86,7 +86,7 @@ function rowFor(db, r) {
     primary = btn({ act: 'stay.folio', id: GC.billing.stayOfReservation(db, r.id).id, label: 'Ver cuenta', icon: 'wallet' });
   } else primary = btn({ act: 'res.detail', id: r.id, label: 'Ver', icon: 'eye' });
   const room = db.rooms.find(x => x.id === r.habitacionId);
-  return { cells: [`<strong>${V.code(r)}</strong>`, esc(GC.guests.name(db, r.huespedId)), `Hab. ${esc(room.numero)}`, fmtDate(r.entrada), fmtDate(r.salida), V.nights(r), r.numHuespedes, money(r.totalEstimado),
+  return { cells: [`<strong>${esc(GC.guests.name(db, r.huespedId))}</strong><div class="small">${V.code(r)} · ${plural(r.numHuespedes, 'huésped', 'huéspedes')}</div>`, esc(room.numero), `${fmtDate(r.entrada)}<div class="small">a ${fmtDate(r.salida)}</div>`, V.nights(r), money(r.totalEstimado),
     `<div class="chips">${badge(r.estado)}${V.isExpired(r) ? badge('Vencida') : ''}</div>`, ui.rowActions(primary + (r.estado === 'Pendiente' || r.estado === 'En estadía' ? menu(items, `Más acciones de ${V.code(r)}`) : ''))] };
 }
 
@@ -96,7 +96,7 @@ function render() {
   return `<div class="view-head"><p class="lead">${plural(list.length, 'reserva', 'reservas')}</p><div class="toolbar">
     <select data-state="resFilter" aria-label="Filtrar reservas por estado">${ui.options([['Todas', 'Todos los estados'], ...V.STATES.map(s => [s, s]), ['Vencidas', 'Vencidas']], f)}</select>
     ${btn({ act: 'res.new', label: 'Nueva reserva', icon: 'plus', variant: 'primary', size: 'md' })}</div></div>
-    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Código' }, { h: 'Titular' }, { h: 'Habitación' }, { h: 'Entrada' }, { h: 'Salida' }, { h: 'Noches', num: true }, { h: 'Huéspedes', num: true }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: list.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}`;
+    ${table({ label: 'Reservas', cls: 'dense', cols: [{ h: 'Reserva' }, { h: 'Hab.' }, { h: 'Fechas' }, { h: 'Noches', num: true }, { h: 'Total estimado', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows: list.map(r => rowFor(db, r)), empty: 'No hay reservas para este filtro' })}`;
 }
 
 Object.assign(ui, { reservationForm, reservationDetail: detail, quoteHTML });

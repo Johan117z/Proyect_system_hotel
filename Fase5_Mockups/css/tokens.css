@@ -1,0 +1,32 @@
+/* Tokens de diseño "hospitalidad editorial". El contraste se verifica con: node tests/contrast.js */
+:root{
+  /* Marca */
+  --navy-950:#0B1430; --navy-900:#12204A; --navy-700:#223A7A; --navy-100:#E3E8F5;
+  --gold-500:#C8A24A;  /* solo detalles, líneas e iconos activos sobre azul */
+  --gold-600:#86661F;  /* texto dorado sobre claro */
+  --gold-100:#F6EEDA;
+  /* Neutros cálidos */
+  --bg:#F6F4EF; --surface:#FFFFFF; --surface-2:#FBFAF7; --border:#E7E2D7; --border-strong:#D3CCBC;
+  --control-border:#8B8475;  /* borde de campos: necesita 3:1 */
+  --text:#121629; --text-2:#4B5265; --text-3:#626A7D;
+  --on-navy:#FFFFFF; --on-navy-2:#C3CBE4;
+  /* Estados: texto / fondo */
+  --disponible:#136B4B; --disponible-bg:#E3F3EB;
+  --ocupada:#A82E2B; --ocupada-bg:#FBE8E6;
+  --limpieza:#0F6580; --limpieza-bg:#E0F0F5;
+  --mantenimiento:#8F5A00; --mantenimiento-bg:#FFF0D1;
+  --pendiente:#3947A6; --pendiente-bg:#E8EAF9;
+  --finalizada:#4B5265; --finalizada-bg:#ECEAE4;
+  --estadia:#223A7A; --estadia-bg:#E3E8F5;
+  --peligro:#B42318; --peligro-bg:#FDECEA;
+  /* Tipografía */
+  --serif:Fraunces,"Playfair Display",Georgia,"Times New Roman",serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  /* Escala 4/8 */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --r1:10px; --r2:14px; --r3:20px;
+  --shadow:0 1px 2px rgba(11,20,48,.05),0 6px 20px rgba(11,20,48,.06);
+  --shadow-lg:0 4px 12px rgba(11,20,48,.12),0 28px 64px rgba(11,20,48,.24);
+  --ease:180ms ease-out;
+  --touch:40px;
+}

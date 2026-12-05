@@ -316,3 +316,8 @@ test('la bitácora se entrega como copia: no se puede alterar desde la consulta'
   log[0].accion = 'Alterado';
   assert.equal(t.GC.admin.auditLog()[0].accion, 'Crear');
 });
+
+test('contraste AA de todos los tokens', () => {
+  const bad = require('./contrast').check().filter(r => !r.ok);
+  assert.deepEqual(bad.map(r => `${r.fg}/${r.bg} ${r.value.toFixed(2)}`), []);
+});

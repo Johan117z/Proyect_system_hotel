@@ -6,21 +6,31 @@
 <title>Gran Continental · Gestión hotelera</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css">
+<!-- Fuentes web opcionales: sin conexión se usan Georgia y la fuente del sistema -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312204A'/%3E%3Cpath d='M7 22a9 9 0 0 1 18 0zM6 23h20v2H6zM15 9h2v4h-2z' fill='%23C8A24A'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/print.css">
 </head>
 <body>
 
 <!-- ===== LOGIN ===== -->
 <div id="loginScreen" class="login-screen" hidden>
-  <div class="login-shell">
     <section class="login-art">
-      <div class="art-brand"><span class="mono light">GC</span><span>Gran Continental</span></div>
+      <svg class="pattern" aria-hidden="true" focusable="false">
+        <defs><pattern id="arches" width="72" height="96" patternUnits="userSpaceOnUse">
+          <path d="M12 96V44a24 24 0 0 1 48 0v52M22 96V46a14 14 0 0 1 28 0v50" fill="none" stroke="#C8A24A" stroke-width="1" opacity=".28"/>
+          <circle cx="36" cy="8" r="1.6" fill="#C8A24A" opacity=".5"/></pattern>
+          <linearGradient id="fade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
+          <mask id="fadeMask"><rect width="100%" height="100%" fill="url(#fade)"/></mask></defs>
+        <rect width="100%" height="100%" fill="url(#arches)" mask="url(#fadeMask)"/></svg>
+      <div class="art-brand"><span class="mono" aria-hidden="true">GC</span><span>Gran Continental</span></div>
       <div class="art-copy">
-        <h1>Bienvenido a la recepción</h1>
+        <h1>Bienvenido a la <em>recepción</em></h1><span class="rule" aria-hidden="true"></span>
         <p>Reservas, estadías y facturación del hotel en un solo lugar.</p>
       </div>
-      <div class="art-chips"><span>Habitaciones</span><span>Huéspedes</span><span>Reservas</span><span>Facturación</span></div>
+      <ul class="art-chips"><li>Calendario de ocupación</li><li>Cuenta detallada</li><li>Roles y auditoría</li></ul>
     </section>
     <section class="login-panel">
       <div class="login-card">
@@ -36,22 +46,23 @@
         <details class="demo-box" id="demoBox"><summary>Modo demostración</summary><p>Credenciales ficticias de acceso rápido.</p><div class="demo-grid" id="demoList"></div></details>
       </div>
     </section>
-  </div>
 </div>
 
 <!-- ===== APP ===== -->
 <div id="app" class="app" hidden>
   <a class="skip" href="#view">Saltar al contenido</a>
   <aside id="sidebar" class="sidebar">
-    <div class="brand"><span class="mono sm">GC</span><span class="brand-text">Gran Continental<small>Gestión hotelera</small></span></div>
+    <div class="brand"><span class="mono" aria-hidden="true">GC</span><span class="brand-text">Gran Continental<small>Gestión hotelera</small></span></div>
     <nav id="nav" aria-label="Navegación principal"></nav>
     <div class="sidebar-foot" id="sideFoot"></div>
+    <div class="collapse-bar"><button type="button" class="nav-item" id="collapseBtn"></button></div>
   </aside>
   <div class="scrim" id="scrim"></div>
   <div class="main">
     <header class="topbar">
       <button type="button" class="icon-btn" id="menuBtn" aria-label="Abrir menú" aria-expanded="false"></button>
       <div class="ttl"><nav class="crumbs" aria-label="Migas de pan"><span id="crumbSection"></span><span aria-hidden="true">/</span><span id="crumbPage" aria-current="page"></span></nav><h1 id="pageTitle">Panel</h1></div>
+      <button type="button" class="search-btn" id="searchBtn" aria-label="Búsqueda global (Ctrl+K)" aria-keyshortcuts="Control+K"></button>
       <div class="user-chip"><span class="avatar" id="avatar" aria-hidden="true">?</span><span class="who"><b id="userName">—</b><span class="role-badge" id="userRole">—</span></span></div>
       <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" aria-label="Cerrar sesión"></button>
     </header>
@@ -81,7 +92,9 @@
 <script src="js/data/seed.js"></script>
 <script src="js/ui/icons.js"></script>
 <script src="js/ui/components.js"></script>
+<script src="js/ui/chart.js"></script>
 <script src="js/ui/views/dashboard.js"></script>
+<script src="js/ui/views/calendar.js"></script>
 <script src="js/ui/views/rooms.js"></script>
 <script src="js/ui/views/guests.js"></script>
 <script src="js/ui/views/reservations.js"></script>
@@ -90,6 +103,7 @@
 <script src="js/ui/views/billing.js"></script>
 <script src="js/ui/views/reports.js"></script>
 <script src="js/ui/views/admin.js"></script>
+<script src="js/ui/search.js"></script>
 <script src="js/ui/app.js"></script>
 <script src="js/ui/login.js"></script>
 <script>GC.ui.start();</script>

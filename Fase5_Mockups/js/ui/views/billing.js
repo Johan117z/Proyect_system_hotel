@@ -52,13 +52,13 @@ function render() {
   const list = db.invoices.slice().sort((a, b) => b.id - a.id).filter(i => f === 'Todas' || B.status(db, i).estado === f);
   const rows = list.map(i => {
     const st = B.status(db, i);
-    return { cells: [`<strong>${esc(i.numero)}</strong><div class="small">${esc(i.tipo)}</div>`, fmtDate(i.fecha), esc(i.huespedNombre), `Hab. ${esc(i.habitacionNumero)}`, money(i.total), money(st.pagado), money(st.saldo), badge(st.estado),
+    return { cells: [`<strong>${esc(i.numero)}</strong><div class="small">${esc(i.tipo)} · ${fmtDate(i.fecha)}</div>`, `${esc(i.huespedNombre)}<div class="small">Hab. ${esc(i.habitacionNumero)}</div>`, money(i.total), money(st.pagado), money(st.saldo), badge(st.estado),
       ui.rowActions(btn({ act: 'inv.open', id: i.id, label: 'Ver', icon: 'eye' }) + (i.anulacion ? '' : menu([
         { act: 'inv.pay', id: i.id, label: 'Registrar pago', icon: 'wallet', reason: st.saldo > 0 ? '' : 'La factura no tiene saldo' },
         { act: 'inv.print', id: i.id, label: 'Imprimir', icon: 'printer' },
         { act: 'inv.void', id: i.id, label: 'Anular factura', icon: 'ban', danger: true }], `Más acciones de ${i.numero}`)))] };
   });
-  return `<div class="kpis">
+  return `<div class="kpis five">
       ${card('Facturado', t.facturado, 'Suma de las facturas vigentes (no anuladas).', 'file')}
       ${card('Recaudado', t.cobrado, 'Pagos, abonos y anticipos registrados menos devoluciones.', 'checkc')}
       ${card('Saldo de facturas', t.porCobrar.facturas, 'Valor de facturas vigentes que aún no está pagado.', 'clock')}
@@ -66,7 +66,7 @@ function render() {
       ${card('Anulado', t.anulado, 'Valor de las facturas anuladas. Se conservan como registro.', 'ban')}
     </div>
     <div class="view-head"><p class="lead">${plural(list.length, 'factura', 'facturas')}</p><div class="toolbar"><select data-state="invFilter" aria-label="Filtrar facturas por estado">${ui.options([['Todas', 'Todos los estados'], ...['Emitida', 'Pagada parcial', 'Pagada', 'Anulada'].map(s => [s, s])], f)}</select></div></div>
-    ${table({ label: 'Facturas', cls: 'dense', cols: [{ h: 'Factura' }, { h: 'Fecha' }, { h: 'Huésped' }, { h: 'Habitación' }, { h: 'Total', num: true }, { h: 'Pagado', num: true }, { h: 'Saldo', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows, empty: 'No hay facturas', emptyHint: 'Las facturas se emiten desde la cuenta de cada estadía.' })}`;
+    ${table({ label: 'Facturas', cls: 'dense', cols: [{ h: 'Factura' }, { h: 'Huésped' }, { h: 'Total', num: true }, { h: 'Pagado', num: true }, { h: 'Saldo', num: true }, { h: 'Estado' }, { h: '', actions: true }], rows, empty: 'No hay facturas', emptyHint: 'Las facturas se emiten desde la cuenta de cada estadía.' })}`;
 }
 
 ui.invoiceHTML = invoiceHTML;

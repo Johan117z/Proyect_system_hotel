@@ -167,7 +167,7 @@ function render() {
   });
   const doneRows = done.map(s => {
     const f = GC.folio.of(db, s.id);
-    return { cells: [esc(GC.guests.name(db, s.huespedId)), `Hab. ${esc(roomOf(db, s.habitacionId).numero)}`, fmtDate(s.checkIn), fmtDate(s.checkOut), f.noches, money(f.proyectado), money(f.saldo), ui.rowActions(btn({ act: 'stay.folio', id: s.id, label: 'Ver cuenta', icon: 'wallet' }))] };
+    return { cells: [`${esc(GC.guests.name(db, s.huespedId))}<div class="small">Hab. ${esc(roomOf(db, s.habitacionId).numero)}</div>`, `${fmtDate(s.checkIn)}<div class="small">a ${fmtDate(s.checkOut)}</div>`, f.noches, money(f.proyectado), money(f.saldo), ui.rowActions(btn({ act: 'stay.folio', id: s.id, label: 'Ver cuenta', icon: 'wallet' }))] };
   });
   return `${expired.length ? `<div class="notice warn" role="alert">${ui.ico('alert', 16)}<span>${plural(expired.length, 'reserva vencida espera', 'reservas vencidas esperan')} check-in o marca de No-show.</span></div>` : ''}
     <h2 class="section-title">Llegadas pendientes de check-in</h2>
@@ -175,7 +175,7 @@ function render() {
     <h2 class="section-title">Estadías activas</h2>
     ${active.length ? `<div class="stay-grid">${active.map(s => stayCard(db, s)).join('')}</div>` : ui.empty('No hay estadías activas')}
     <h2 class="section-title">Estadías finalizadas</h2>
-    ${table({ label: 'Estadías finalizadas', cols: [{ h: 'Huésped' }, { h: 'Habitación' }, { h: 'Check-in' }, { h: 'Check-out' }, { h: 'Noches', num: true }, { h: 'Total de la cuenta', num: true }, { h: 'Saldo', num: true }, { h: '', actions: true }], rows: doneRows, empty: 'Aún no hay estadías finalizadas' })}`;
+    ${table({ label: 'Estadías finalizadas', cols: [{ h: 'Huésped' }, { h: 'Estadía' }, { h: 'Noches', num: true }, { h: 'Total de la cuenta', num: true }, { h: 'Saldo', num: true }, { h: '', actions: true }], rows: doneRows, empty: 'Aún no hay estadías finalizadas' })}`;
 }
 
 Object.assign(ui, { folioModal, folioLines, figures, paymentForm, checkOutModal });
