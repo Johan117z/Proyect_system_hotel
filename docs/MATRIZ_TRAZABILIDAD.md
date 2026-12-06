@@ -85,7 +85,7 @@ Detalle en el Anexo E del SRS. Las rutas son relativas a `Fase5_Mockups/`. Nada 
 | PP-06 Indicadores de dinero | — | `js/domain/billing.js`, `js/domain/reports.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
 | PP-07 Roles | Riesgo R-02 | `js/config/permissions.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
 | PP-08 Auditoría | Riesgo R-03 | `js/domain/core.js`, `js/domain/admin.js` | `tests/rules.test.js` |
-| PP-09 Interfaz y temas | RNF03 | `css/`, `js/ui/` | `tests/contrast.js`, `tests/browser.js` |
+| PP-09 Interfaz, temas y versión móvil | RNF03 | `css/`, `js/ui/` (móvil en `js/ui/mobile/`) | `tests/contrast.js`, `tests/browser.js`, `tests/mobile.js` |
 
 ## 6. Pendientes conocidos
 

@@ -1,5 +1,22 @@
 # Informe de cierre
 
+## Tercera ronda (versión móvil)
+
+Verificado el 2026-12-05 en Chrome sin ventana: 46 de 46 pruebas de Node; 209 de 209 pares de contraste; `node tests/browser.js` y `node tests/mobile.js` sin problemas (ocho tamaños de pantalla, texto al 200 %, dos roles, dos temas y flujos con toques emulados).
+
+| Hallazgo | Estado | Nota |
+| :--- | :--- | :--- |
+| A · Navegación y estructura móvil | Corregido | Barra inferior por rol, barra compacta, botón flotante, hojas inferiores y «atrás» |
+| B · Patrones de contenido | Corregido | Tarjetas, filtros en hoja, motivos escritos, pago dividido y enlaces de contacto |
+| C · Pantalla por pantalla | Parcial | En el calendario «Semana» los nombres largos se recortan dentro de las barras |
+| D · Táctil, accesibilidad y rendimiento | Parcial | Los rótulos de la barra inferior no crecen más allá de 12 px; falta probar teclado externo |
+| E · Verificación | Parcial | Todo es emulado; las capturas están en `capturas-movil/` |
+| «No se despliegan las habitaciones disponibles» (reportado en un celular) | Por confirmar | Corregido en el código (3.1.1): la lista nativa se reemplazó en móvil y tablet. Falta confirmarlo en el teléfono donde se vio |
+| Escritorio sin cambios de diseño | Corregido | Comparado por capturas contra la versión anterior a 1024, 1280 y 1440 px con la letra por defecto |
+| Selector de habitación en escritorio | Sin cambio (decidido) | Sigue con la lista nativa; una habitación ocupada se rechaza al validar |
+| Dispositivos reales, Safari de iOS, Firefox y lectores de pantalla móviles | Pendiente | No se probaron de forma sistemática |
+| Instalación como aplicación y uso sin conexión | Pendiente | Mejora futura; requiere HTTPS y backend |
+
 ## Segunda ronda (bloques A, B y C)
 
 Verificado el 2026-12-05: 43 de 43 pruebas de Node; 209 de 209 pares de contraste (temas claro y oscuro); `node tests/browser.js` sin problemas en Chrome sin ventana sobre `file://` (flujos de los tres bloques y 16 recorridos: dos roles, dos temas y cuatro anchos).

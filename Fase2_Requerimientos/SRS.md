@@ -437,7 +437,7 @@ Este anexo describe comportamiento demostrado en `Fase5_Mockups/` (HTML y JavaSc
 | PP-06 | Indicadores de dinero | Un solo cálculo: Facturado − Recaudado en facturas = Saldo de facturas. Se presentan aparte los anticipos sin facturar y las cuentas abiertas. |
 | PP-07 | Roles | Administrador y Recepcionista. La recepción no ve totales de ingresos ni saldos del hotel: ve su turno, las facturas que emitió y las cifras de cada cuenta que atiende. |
 | PP-08 | Auditoría | Usuario, fecha, acción y valor anterior → nuevo; intentos denegados e inicios de sesión fallidos (nunca la clave); filtros por usuario, acción y fechas. |
-| PP-09 | Interfaz y accesibilidad | Diseño adaptable, calendario de ocupación, reportes con CSV, búsqueda global y tema claro u oscuro con preferencia guardada. Objetivo WCAG 2.2 AA: contraste verificado; falta prueba con lector de pantalla y auditoría formal. |
+| PP-09 | Interfaz y accesibilidad | Diseño adaptable con interfaz propia para móvil y tablet (barra inferior, tarjetas y hojas), calendario de ocupación, reportes con CSV, búsqueda global y tema claro u oscuro con preferencia guardada. Objetivo WCAG 2.2 AA: contraste verificado; falta prueba con lector de pantalla, auditoría formal y pruebas sistemáticas en dispositivos reales. |
 
 ### E.2 Diferencias con las reglas vigentes
 

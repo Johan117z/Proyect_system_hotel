@@ -118,9 +118,19 @@ La misma base de código y las mismas reglas de negocio; en pantallas pequeñas 
 
 Los estilos móviles están en `css/mobile.css`, dentro de media queries; las pantallas de teléfono, en `js/ui/mobile/`.
 
+### Probar en un celular
+
+Con `file://` no es práctico en un teléfono: sirva la carpeta desde el computador (requiere Python) con ambos equipos en la misma red Wi-Fi. Reemplace `DIRECCION_IP` por la dirección IPv4 del adaptador Wi-Fi (`ipconfig`) y ejecute desde la raíz del repositorio:
+
+```powershell
+python -m http.server 8000 --bind DIRECCION_IP --directory Fase5_Mockups
+```
+
+En el celular abra `http://DIRECCION_IP:8000`. Si no carga, permita Python en el firewall de Windows para ese tipo de red. Mientras el servidor esté encendido, cualquier equipo de la red puede ver la carpeta: úselo solo en redes de confianza y apáguelo con `Ctrl+C`. Si después de un cambio el celular muestra la versión anterior, ábrala en una pestaña privada. Los datos que se cambien allí quedan solo en el celular.
+
 ### Límites conocidos
 
-- Solo se verificó con emulación en Chrome sin ventana. **No se probó** en teléfonos ni tabletas reales, en Safari de iOS, en Firefox, con lectores de pantalla móviles (TalkBack, VoiceOver), ni con teclado virtual, muesca o barra de gestos reales.
+- La verificación automática es una emulación en Chrome sin ventana. En un teléfono real solo se hizo una prueba informal, de la que salió la corrección 3.1.1, aún **por confirmar** en ese equipo. **No se probó** en Safari de iOS, en Firefox, con el motor WebKit, con lectores de pantalla móviles (TalkBack, VoiceOver), ni de forma sistemática el teclado virtual, la muesca o la barra de gestos.
 - En la vista «Semana» del calendario los nombres largos se recortan dentro de las barras; el nombre completo está en la vista «Día» y al tocar la barra.
 - Las filas de chips se desplazan en horizontal dentro de su caja: la última opción puede quedar parcialmente a la vista.
 - Los rótulos de la barra inferior no crecen más allá de 12 px al ampliar el texto.
@@ -191,7 +201,7 @@ En las pantallas operativas estos puntos se muestran como «Pendiente de validac
 
 ## Relación con las demás fases
 
-Este prototipo es una propuesta de evolución. El SRS v2.0 define una aplicación Java de consola, y los documentos de las fases 2, 4 y 6 **no se actualizaron**. Principales diferencias:
+Este prototipo es una propuesta de evolución. El SRS (v2.2) recoge sus diferencias como propuestas en el [Anexo E](../Fase2_Requerimientos/SRS.md#anexo-e-propuestas-del-prototipo-de-la-fase-5), sin cambiar los requisitos, y los diagramas UML (fase 3), la base de datos (fase 4) y las aplicaciones Java (fase 6) **no las incorporan**. Principales diferencias:
 
 | SRS | En este prototipo |
 | :--- | :--- |
