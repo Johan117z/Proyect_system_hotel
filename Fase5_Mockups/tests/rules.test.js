@@ -514,3 +514,18 @@ test('móvil: los enlaces para llamar y escribir se arman con datos limpios', ()
   assert.equal(mailHref('a@example.com'), 'mailto:a@example.com');
   assert.equal(mailHref('a@example.com?bcc=x@example.com&s=1'), 'mailto:a@example.com%3Fbcc=x@example.com%26s=1');
 });
+
+test('móvil: el selector de habitación ofrece solo las disponibles y explica las demás', () => {
+  const t = setup(), V = t.GC.reservations;
+  const own = t.book(1, 1, 1, 3);
+  const choose = (d, id) => V.roomChoices(t.db(), Object.assign({ entrada: t.d(1), salida: t.d(2), numHuespedes: 1 }, d), id);
+  const c = choose({ numHuespedes: 2 });
+  assert.equal(c.free.map(r => r.numero).join(), '102,201');
+  assert.equal(c.hidden.map(h => `${h.room.numero}:${h.causa}`).join(), '101:reserva,202:capacidad');
+  assert.match(c.hidden[0].motivo, /Cruce con RES-/);
+  assert.ok(choose({}, own.id).free.some(r => r.numero === '101'), 'al editar, la propia reserva no cuenta como cruce');
+  assert.equal(choose({ entrada: t.d(3), salida: t.d(4) }).free.length, 4, 'el día de salida queda libre');
+  const bad = choose({ salida: t.d(1) });
+  assert.equal(bad.errors.salida, 'La salida debe ser posterior a la entrada');
+  assert.equal(bad.free.length + bad.hidden.length, 0);
+});

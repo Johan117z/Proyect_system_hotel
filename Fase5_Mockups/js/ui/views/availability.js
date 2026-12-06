@@ -13,14 +13,23 @@ action('avail.quote', null, id => {
   ui.openModal({ title: `Cotización · habitación ${r.numero}`, saveLabel: null, cancelLabel: 'Cerrar', body: `<p class="muted">${fmtDate(a.entrada)} a ${fmtDate(a.salida)}</p><div class="quote">${ui.quoteHTML(V.quote(db, r, a.entrada, a.salida))}</div>` });
 });
 
+const failed = () => `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>No se pudo consultar la disponibilidad por un error inesperado.</span>${btn({ act: 'avail.retry', label: 'Reintentar', icon: 'refresh' })}</div>`;
+const noneFree = () => `<div class="notice warn" role="status">${ui.ico('alert', 16)}<span><b>No hay habitaciones disponibles para estas fechas.</b> Pruebe otras fechas, menos huéspedes u otro tipo.</span></div>`;
+// Nunca falla en silencio: cualquier error se muestra con la opción de reintentar
 function results() {
+  try { return build(); } catch (err) { root.console.error(err); return failed(); }
+}
+function build() {
   const db = GC.repo.db, a = query();
   const errors = V.validateRange(a.entrada, a.salida);
   if (Object.keys(errors).length) return `<div class="notice error" role="alert">${ui.ico('alert', 16)}<span>${esc(Object.values(errors)[0])}</span></div>`;
   const list = V.availability(db, a.entrada, a.salida, { huespedes: a.huespedes, tipo: a.tipo });
   const free = list.filter(x => x.disponible).length;
-  const page = ui.paginate('availability', list);
-  if (ui.isPhone()) return ui.m.availability(a, free, page);
+  // En el teléfono las disponibles van primero: se ven sin desplazarse
+  if (ui.isPhone()) list.sort((x, y) => y.disponible - x.disponible);
+  if (!list.length) return noneFree();
+  const page = ui.paginate('availability', list), none = free ? '' : noneFree();
+  if (ui.isPhone()) return none + ui.m.availability(a, free, page);
   const rows = page.items.map(x => {
     const q = x.cotizacion, r = x.room;
     return { cells: [`<strong class="room-no">${esc(r.numero)}</strong><div class="small">${esc(r.tipo)} · capacidad ${r.capacidad}</div>`,
@@ -30,7 +39,7 @@ function results() {
       x.disponible ? ui.rowActions(btn({ act: 'avail.reserve', id: r.id, label: 'Reservar', icon: 'calendar', variant: 'primary' }) + btn({ act: 'avail.quote', id: r.id, icon: 'file', tip: 'Ver desglose de la cotización', aria: `Ver desglose de la habitación ${r.numero}` })) : ''] };
   });
   const n = GC.util.diffDays(a.entrada, a.salida);
-  return `<p class="small" role="status">${plural(free, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(a.entrada)} al ${fmtDate(a.salida)} (${plural(n, 'noche', 'noches')}). La habitación queda libre el día de salida.</p>` +
+  return none + `<p class="small" role="status">${plural(free, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(a.entrada)} al ${fmtDate(a.salida)} (${plural(n, 'noche', 'noches')}). La habitación queda libre el día de salida.</p>` +
     ui.table({ label: 'Resultado de disponibilidad', cols: [{ h: 'Habitación' }, { h: 'Disponibilidad en las fechas' }, { h: 'Estado hoy', tab: false }, { h: 'Total estimado', num: true }, { h: '', actions: true }], rows, empty: 'Ninguna habitación cumple los filtros', emptyHint: 'Pruebe con menos huéspedes u otro tipo.' }) + page.nav;
 }
 
@@ -44,14 +53,31 @@ function render() {
       <button class="btn btn-primary" type="submit">${ui.ico('search', 15)}<span>Consultar</span></button>
     </form><div id="availResults">${results()}</div>`;
 }
+let pending = 0;
+// En móvil y tablet se ve el estado «Consultando» y, al pulsar Consultar, la pantalla baja a los resultados
+function consult(reveal) {
+  const f = ui.$('#availForm'), box = ui.$('#availResults');
+  ui.state.avail = { entrada: f.entrada.value, salida: f.salida.value, huespedes: f.huespedes.value, tipo: f.tipo.value };
+  ui.state.pages.availability = 1;
+  clearTimeout(pending);
+  if (!ui.isCompact()) { box.innerHTML = results(); return; }
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = '<p class="avail-loading" role="status">Consultando disponibilidad…</p>';
+  pending = setTimeout(() => {
+    if (!box.isConnected) return;
+    box.innerHTML = results(); box.removeAttribute('aria-busy');
+    if (reveal) box.scrollIntoView({ block: 'start' });
+  }, 250);
+}
+action('avail.retry', null, () => consult(true));
 document.addEventListener('submit', e => {
   if (e.target.id !== 'availForm') return;
   e.preventDefault();
-  const f = e.target;
-  ui.state.avail = { entrada: f.entrada.value, salida: f.salida.value, huespedes: f.huespedes.value, tipo: f.tipo.value };
-  ui.state.pages.availability = 1;
-  ui.$('#availResults').innerHTML = results();
+  if (document.activeElement && ui.isCompact()) document.activeElement.blur();   // guarda el teclado para dejar ver los resultados
+  consult(true);
 });
+// En móvil y tablet los resultados nunca quedan atrasados respecto de lo elegido
+document.addEventListener('change', e => { if (ui.isCompact() && e.target.form && e.target.form.id === 'availForm') consult(false); });
 
 ui.views.disponibilidad = { title: 'Disponibilidad', section: 'Planeación', icon: 'search', render };
 })(window);

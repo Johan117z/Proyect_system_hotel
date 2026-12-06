@@ -278,6 +278,8 @@ function openModal(o) {
   });
   $('#modalRoot').querySelectorAll('[data-modal-cancel]').forEach(b => b.addEventListener('click', closeModal));
   if (o.onOpen) o.onOpen(f);
+  // En móvil y tablet las listas nativas (datalist) se reemplazan por una propia
+  if (ui.combo) f.querySelectorAll('input[list]').forEach(i => ui.combo(i));
   fitSheet();
   const first = f.querySelector('.modal-body input:not([readonly]):not([type=hidden]),.modal-body select:not([disabled]),.modal-body textarea');
   // En el teléfono no se abre el teclado solo: el foco queda en la hoja, salvo que se pida otra cosa
@@ -346,7 +348,7 @@ action('page.go', null, v => { const [key, n] = String(v).split(':'); ui.state.p
 const filter = (key, items, label) => `<select data-state="${key}" aria-label="${esc(label)}">${options(items, ui.state[key])}</select>`;
 
 // Casilla con búsqueda (datalist nativo)
-const pick = (name, items, sel) => `<input name="${name}" list="${name}List" placeholder="Escriba para buscar" autocomplete="off" value="${esc((items.find(([v]) => v === sel) || [])[1] || '')}"><datalist id="${name}List">${items.map(([, l]) => `<option value="${esc(l)}">`).join('')}</datalist>`;
+const pick = (name, items, sel) => `<input name="${name}" list="${name}List" data-pick placeholder="Escriba para buscar" autocomplete="off" value="${esc((items.find(([v]) => v === sel) || [])[1] || '')}"><datalist id="${name}List">${items.map(([, l]) => `<option value="${esc(l)}">`).join('')}</datalist>`;
 const picked = (el, items) => (items.find(([, l]) => l === el.value.trim()) || [0])[0];
 
 // Ejecuta una regla desde la interfaz y muestra su error como aviso

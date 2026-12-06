@@ -45,6 +45,9 @@ function quote(db, room, entrada, salida) {
   return { noches: n, tarifa: room.tarifa, alojamiento, cargoExtra, cargoExtraConcepto: room.cargoExtraConcepto, impuestos, total: round2(alojamiento + cargoExtra + sum(impuestos, t => t.valor)) };
 }
 
+const maintReason = r => `Mantenimiento del ${fmtDate(r.mantenimiento.desde)} al ${fmtDate(r.mantenimiento.hasta)}`;
+const crossReason = cross => `Cruce con ${cross.map(c => `${code(c)} (${fmtDate(c.entrada)} a ${fmtDate(c.salida)})`).join(', ')}`;
+
 /* Disponibilidad EN LAS FECHAS (no confundir con el estado de hoy) */
 function availability(db, entrada, salida, filters) {
   const f = filters || {};
@@ -54,10 +57,28 @@ function availability(db, entrada, salida, filters) {
     .map(r => {
       const cross = conflicts(db, r.id, entrada, salida), maint = GC.rooms.maintOverlaps(r, entrada, salida);
       let motivo = '';
-      if (maint) motivo = `Mantenimiento del ${fmtDate(r.mantenimiento.desde)} al ${fmtDate(r.mantenimiento.hasta)}`;
-      else if (cross.length) motivo = `Cruce con ${cross.map(c => `${code(c)} (${fmtDate(c.entrada)} a ${fmtDate(c.salida)})`).join(', ')}`;
+      if (maint) motivo = maintReason(r);
+      else if (cross.length) motivo = crossReason(cross);
       return { room: r, disponible: !maint && !cross.length, motivo, estadoHoy: GC.rooms.statusToday(r), cotizacion: quote(db, r, entrada, salida) };
     });
+}
+
+/* Habitaciones que se pueden elegir en una reserva para esas fechas y ese número de huéspedes;
+   las demás se devuelven con su motivo. Al editar, la propia reserva no cuenta como cruce. */
+function roomChoices(db, d, id) {
+  const prev = id ? db.reservations.find(r => r.id === id) : null;
+  const errors = validateRange(d.entrada, d.salida, prev ? prev.entrada : null);
+  const out = { errors, free: [], hidden: [] };
+  if (Object.keys(errors).length) return out;
+  const n = Math.max(1, Number(d.numHuespedes) || 1);
+  GC.rooms.active(db).forEach(room => {
+    const cross = conflicts(db, room.id, d.entrada, d.salida, id);
+    if (GC.rooms.maintOverlaps(room, d.entrada, d.salida)) out.hidden.push({ room, causa: 'mantenimiento', motivo: maintReason(room) });
+    else if (cross.length) out.hidden.push({ room, causa: 'reserva', motivo: crossReason(cross) });
+    else if (room.capacidad < n) out.hidden.push({ room, causa: 'capacidad', motivo: `Admite máximo ${plural(room.capacidad, 'huésped', 'huéspedes')}` });
+    else out.free.push(room);
+  });
+  return out;
 }
 
 const companions = text => (Array.isArray(text) ? text : String(text || '').split('\n')).map(s => s.trim()).filter(Boolean);
@@ -151,5 +172,5 @@ const QUICK = {
 };
 const quickFilter = (list, key) => (QUICK[key] ? list.filter(QUICK[key]) : list.slice());
 
-GC.reservations = { quickFilter, guestOverlaps, STATES, isLive, isExpired, code, nights, effectiveEnd, overlaps, conflicts, validateRange, quote, availability, companions, validate, save, cancel, noShow, noShowAllowed };
+GC.reservations = { quickFilter, guestOverlaps, STATES, isLive, isExpired, code, nights, effectiveEnd, overlaps, conflicts, validateRange, quote, availability, roomChoices, companions, validate, save, cancel, noShow, noShowAllowed };
 })(typeof window !== 'undefined' ? window : globalThis);

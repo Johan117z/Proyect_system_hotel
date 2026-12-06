@@ -5,6 +5,7 @@
    Es una emulación en un navegador de escritorio: no sustituye la prueba en teléfonos reales. */
 const fs = require('node:fs');
 const path = require('node:path');
+const http = require('node:http');
 const { launch } = require('./browser');
 const { inPage } = require('./browser-flows');
 
@@ -45,6 +46,7 @@ const AUDIT = `window.mAudit = (where, W, min, zoom) => {
 
 // Hojas y diálogos que se revisan en cada combinación: [pantalla, preparación]
 const SHEETS = [
+  ['reservas', `$('#fab').click(); $('#modalForm [name=habitacionId]').click(); $('.combo-hidden').open = true`, 'selector de habitación'],
   ['reservas', `$('#fab').click()`, 'nueva reserva'], ['reservas', `$('#view [data-menu]').click()`, 'acciones'],
   ['reservas', `$('#view [data-act="m.filters"]').click()`, 'filtros'], ['huespedes', `$('#fab').click()`, 'registrar huésped'],
   ['habitaciones', `GC.ui.actions['dash.room'].fn(1)`, 'detalle de habitación'], ['habitaciones', `$('#fab').hidden || $('#fab').click()`, 'nueva habitación'],
@@ -97,7 +99,8 @@ function driver(page, p) {
       return { x, y, free: !!top && (e === top || e.contains(top)), over: top ? top.tagName + '.' + top.className + ' «' + top.textContent.trim().slice(0, 40) + '» en ' + Math.round(x) + ',' + Math.round(y) + ' ' + (top.closest('[class]') || top).className : 'nada' }; })()`);
     if (!at) throw new Error(`no está visible: ${what || selector}`);
     if (!at.free) p.push(`${what || selector} está tapado por ${at.over}`);
-    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await sleep(150);
   };
   const write = async (selector, text) => { await tap(selector); await page.eval(`document.querySelector(${JSON.stringify(selector)}).value = ''`); await page.send('Input.insertText', { text }); await sleep(60); };
@@ -190,8 +193,9 @@ const FLOWS = [
   ['consultar disponibilidad', async (page, p) => {
     await page.size(390, 844); await page.fresh('recepcion');
     const d = driver(page, p);
-    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]'); await d.tap('#availForm [type=submit]', 'Consultar');
-    d.check(await d.get(`!!document.querySelector('#view .m-card [data-act="avail.reserve"]')`), 'faltan las tarjetas con «Reservar»');
+    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]'); await d.tap('#availForm [type=submit]', 'Consultar'); await sleep(500);
+    d.check(await d.get(`!!document.querySelector('#view .m-card [data-act="avail.reserve"]')`), 'las disponibles deben verse en la primera página');
+    await d.get('GC.ui.state.pages.availability = 99; GC.ui.refresh()');   // las no disponibles quedan al final
     d.check(await d.get(`(() => { const busy = [...document.querySelectorAll('#view .m-card')].filter(c => /No disponible/.test(c.innerText)); return busy.length > 0 && busy.every(c => /Cruce con|Mantenimiento/.test(c.querySelector('.m-note').textContent) && !c.querySelector('[data-act="avail.reserve"]')); })()`), 'falta el motivo del cruce en texto');
   }],
   ['navegación: «atrás», hoja Más por rol, menú de usuario, «i» al tocar y motivos escritos', async (page, p) => {
@@ -227,6 +231,110 @@ const FLOWS = [
   }]
 ];
 
+/* ---------- Regresión: «no se despliegan las habitaciones disponibles» ---------- */
+// Lo que hace el selector de fecha del teléfono: asigna un valor ISO y dispara input y change
+const pickDate = (form, name, days) => `(() => { const e = document.querySelector('${form} [name=${name}]'); e.value = GC.util.addDays(GC.clock.today(), ${days}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`;
+const ROOM = '#modalForm [name=habitacionId]', PANEL = '#modalForm .combo:has([name=habitacionId]) .combo-panel';
+const offered = `[...document.querySelectorAll('${PANEL} [role=option] b')].map(b => b.textContent.split(' ')[1]).join()`;
+const expected = `(() => { const f = document.querySelector('#modalForm'); return GC.reservations.roomChoices(GC.repo.db, { entrada: f.entrada.value, salida: f.salida.value, numHuespedes: f.numHuespedes.value }).free.map(r => r.numero).join(); })()`;
+const visibleList = `(() => { const l = document.querySelector('${PANEL} .combo-list'), b = l.closest('.modal-body').getBoundingClientRect(), r = l.getBoundingClientRect(), o = l.querySelector('[role=option]'), q = o.getBoundingClientRect();
+  const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const before = l.scrollTop; l.scrollTop = 120; const scrolls = l.scrollHeight > l.clientHeight && l.scrollTop > before; l.scrollTop = 0;
+  return r.height >= 150 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && o.contains(hit) && q.height >= 44 && scrolls ? 'ok' : JSON.stringify({ lista: [r.top, r.bottom, r.height], hoja: [b.top, b.bottom], opcion: q.height, tocable: o.contains(hit), scrolls }); })()`;
+const chooseGuest = `(() => { const e = document.querySelector('#modalForm').huespedId; e.value = [...document.querySelectorAll('#huespedIdList option')].pop().value; e.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+async function saveWithAnotherRoom(d, origin) {
+  await d.get(chooseGuest);
+  await d.tap(ROOM, `${origin}: Habitación`);
+  d.check(await d.get(`${offered}.length > 0 && ${offered} === ${expected}`), `${origin}: el selector no ofrece exactamente las disponibles`);
+  const seen = await d.get(visibleList); d.check(seen === 'ok', `${origin}: la lista no se ve completa ${seen}`);
+  const number = await d.get(`document.querySelectorAll('${PANEL} [role=option] b')[1].textContent.split(' ')[1]`);
+  await d.tap(`${PANEL} [role=option]:nth-child(2)`, 'segunda habitación');
+  d.check(await d.get(`document.querySelector('${PANEL}').hidden && document.querySelector('${ROOM}').value.startsWith('Hab. ${number} ')`), `${origin}: no quedó seleccionada la habitación`);
+  const n = await d.get('GC.repo.db.reservations.length');
+  if (await d.get(`!document.querySelector('#overlapBox').hidden`)) await d.tap('[name=confirmaSolape]');
+  await d.tap('.modal footer [type=submit]', 'Guardar reserva');
+  d.check(await d.get(`GC.repo.db.reservations.length === ${n} + 1 && GC.repo.db.rooms.find(r => r.id === GC.repo.db.reservations[GC.repo.db.reservations.length - 1].habitacionId).numero === '${number}'`), `${origin}: no se guardó con la habitación elegida: ` + await d.get(`[...document.querySelectorAll('.field-err:not([hidden]),#formError')].map(e => e.textContent).join(' ')`));
+}
+
+FLOWS.push(
+  ['habitaciones · primer arranque en un origen nuevo (servidor local, almacenamiento vacío)', async (page, p) => {
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' }, root = path.join(__dirname, '..');
+    const server = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, data) => { r.writeHead(e ? 404 : 200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : data); }); });
+    await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+    try {
+      await page.size(360, 640); await page.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }); await sleep(900);
+      const d = driver(page, p);
+      d.check(await d.get(`location.protocol === 'http:' && GC.repo.db.rooms.length === 40`), 'no se sembraron las habitaciones en el origen nuevo');
+      await d.write('#loginUser', 'recepcion'); await d.write('#loginPass', 'recep123'); await d.tap('#loginSubmit'); await sleep(1100);
+      await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]');
+      d.check(await d.get(`!!document.querySelector('#availResults [data-act="avail.reserve"]')`), 'no se listan habitaciones disponibles');
+      await d.get('localStorage.clear(); sessionStorage.clear()');
+    } finally { server.closeAllConnections(); server.close(); }
+  }],
+  ['disponibilidad · fechas del selector nativo y estados cargando, vacío, fechas inválidas y error', async (page, p) => {
+    await page.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Bogota' });
+    await page.size(360, 640); await page.fresh('recepcion');
+    const d = driver(page, p), text = `document.querySelector('#availResults').innerText`;
+    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]');
+    await d.get(pickDate('#availForm', 'salida', 22)); await d.get(pickDate('#availForm', 'entrada', 20)); await sleep(400);
+    d.check(await d.get(`${text}.includes('del ' + GC.util.fmtDate(GC.util.addDays(GC.clock.today(), 20)) + ' al ' + GC.util.fmtDate(GC.util.addDays(GC.clock.today(), 22)) + ' (2 noches)')`), 'al elegir fechas los resultados no se actualizan');
+    await d.get(`document.querySelector('#availForm').requestSubmit()`);
+    d.check(await d.get(`/Consultando disponibilidad/.test(${text})`), 'falta el estado «cargando»');
+    await sleep(600);
+    d.check(await d.get(`(() => { const c = document.querySelector('#availResults .m-card').getBoundingClientRect(); return c.top < innerHeight - 150 && /Disponible/.test(document.querySelector('#availResults .m-card .chips').textContent) && !/No disponible/.test(document.querySelector('#availResults .m-card .chips').textContent); })()`), 'tras consultar no se ve una habitación disponible sin desplazarse');
+    await d.get(pickDate('#availForm', 'salida', 20)); await sleep(400);
+    d.check(await d.get(`${text}.includes('La salida debe ser posterior a la entrada')`), 'faltan las fechas inválidas con su motivo');
+    await d.get(pickDate('#availForm', 'salida', 22)); await d.get(`(() => { const e = document.querySelector('#availForm [name=huespedes]'); e.value = '99'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(400);
+    d.check(await d.get(`/No hay habitaciones disponibles para estas fechas/.test(${text}) && /Pruebe otras fechas/.test(${text})`), 'falta el estado «sin resultados»');
+    await d.get(`(() => { const V = GC.reservations; window.__keep = [V.availability, console.error]; console.error = () => {}; V.availability = () => { throw new Error('fallo simulado'); }; document.querySelector('#availForm').requestSubmit(); })()`); await sleep(500);
+    d.check(await d.get(`/error inesperado/.test(${text}) && !!document.querySelector('[data-act="avail.retry"]')`), 'un error inesperado debe mostrarse con «Reintentar»');
+    await d.get(`GC.reservations.availability = window.__keep[0]; console.error = window.__keep[1]; document.querySelector('#availForm [name=huespedes]').value = ''`);
+    await d.tap('[data-act="avail.retry"]', 'Reintentar'); await sleep(500);
+    d.check(await d.get(`!!document.querySelector('#availResults [data-act="avail.reserve"]')`), '«Reintentar» no recupera la consulta');
+    await page.send('Emulation.setTimezoneOverride', { timezoneId: '' });
+  }],
+  ['selector de habitación en la hoja: sin recortes, se actualiza, explica y se cierra al tocar fuera', async (page, p) => {
+    for (const [w, h] of [[390, 844], [360, 640]]) {
+      await page.size(w, h); await page.fresh('recepcion');
+      const d = driver(page, p), at = `${w} × ${h}`;
+      await d.tap('[data-tab="reservas"]'); await d.tap('#fab', 'Nueva reserva');
+      d.check(await d.get(`!document.querySelector('#modalForm input[list]') && document.querySelector('${ROOM}').readOnly`), 'en el teléfono no debe quedar la lista nativa');
+      await d.tap(ROOM, 'Habitación');
+      d.check(await d.get(`${offered} === ${expected} && ${offered}.split(',').length < GC.repo.db.rooms.length`), `${at}: debe ofrecer solo las disponibles`);
+      const seen = await d.get(visibleList); d.check(seen === 'ok', `${at}: la lista se recorta ${seen}`);
+      d.check(await d.get(`/No aparecen:.*con reserva/.test(document.querySelector('${PANEL} .combo-note').textContent)`), 'falta explicar por qué no aparecen habitaciones');
+      await d.tap('.modal header h2', 'fuera de la lista');
+      d.check(await d.get(`document.querySelector('${PANEL}').hidden && !!document.querySelector('.modal')`), `${at}: tocar fuera debe cerrar la lista y dejar la hoja`);
+      await d.tap(ROOM); const before = await d.get(offered);
+      await d.get(pickDate('#modalForm', 'salida', 42)); await d.get(pickDate('#modalForm', 'entrada', 40));
+      d.check(await d.get(`${offered} === ${expected} && ${offered} !== '${before}'`), 'la lista no se actualiza al cambiar las fechas');
+      await d.get(pickDate('#modalForm', 'salida', 40));
+      d.check(await d.get(`/La salida debe ser posterior a la entrada/.test(document.querySelector('${PANEL}').textContent)`), 'con fechas inválidas la lista debe decir el motivo');
+      await d.get(pickDate('#modalForm', 'entrada', 0)); await d.get(pickDate('#modalForm', 'salida', 1));
+      // Una habitación precargada que no está libre se avisa y la lista sigue mostrando las demás
+      await d.get(`(() => { GC.ui.closeModal(); const busy = GC.reservations.roomChoices(GC.repo.db, { entrada: GC.clock.today(), salida: GC.util.addDays(GC.clock.today(), 1) }).hidden[0].room; GC.ui.reservationForm({ habitacionId: busy.id }); })()`); await sleep(300);
+      d.check(await d.get(`!document.querySelector('#modalForm .combo-warn').hidden && /Elija otra/.test(document.querySelector('#modalForm .combo-warn').textContent)`), 'falta avisar que la habitación precargada no está libre');
+      await d.tap(ROOM);
+      d.check(await d.get(`${offered}.split(',').length > 1`), 'con una habitación precargada deben verse todas las disponibles');
+      await d.get('GC.ui.closeModal()'); await sleep(200);
+    }
+  }],
+  ['reservar desde disponibilidad, calendario y mapa eligiendo habitación', async (page, p) => {
+    await page.size(390, 844); await page.fresh('recepcion');
+    const d = driver(page, p);
+    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]');
+    await d.get(pickDate('#availForm', 'salida', 32)); await d.get(pickDate('#availForm', 'entrada', 30)); await sleep(400);
+    await d.tap('#availResults [data-act="avail.reserve"]', 'Reservar');
+    await saveWithAnotherRoom(d, 'disponibilidad');
+    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="calendario"]'); await d.tap('[data-act="m.calMove"][data-id="next"]');
+    await d.tap('#view .day-list [data-act="cal.new"]', 'celda libre');
+    await saveWithAnotherRoom(d, 'calendario');
+    await d.tap('[data-tab="panel"]'); await d.tap('[data-act="m.mapFloor"][data-id="3"]', 'Piso 3');
+    await d.tap('.rack .tile.st-disponible', 'celda del mapa'); await d.tap('.modal [data-act="dash.reserve"]', 'Reservar');
+    await d.get(pickDate('#modalForm', 'salida', 52)); await d.get(pickDate('#modalForm', 'entrada', 50));
+    await saveWithAnotherRoom(d, 'mapa');
+  }]
+);
+
 // Pantallas para revisión visual a 390 × 844: [nombre, preparación]
 const SHOTS = [
   ['panel', `GC.ui.go('panel')`], ['mapa', `GC.ui.go('panel'); [...document.querySelectorAll('#view .section-title')].pop().scrollIntoView(); window.scrollBy(0, -70)`],
@@ -237,6 +345,7 @@ const SHOTS = [
   ['calendario-dia', `GC.ui.state.calMode = 'dia'; GC.ui.go('calendario')`], ['calendario-semana', `GC.ui.state.calMode = 'semana'; GC.ui.go('calendario')`],
   ['disponibilidad', `GC.ui.go('disponibilidad')`], ['facturacion', `GC.ui.go('facturacion')`], ['reportes', `GC.ui.go('reportes')`],
   ['mas', `GC.ui.go('panel'); document.querySelector('[data-tab="mas"]').click()`],
+  ['selector-habitacion', `GC.ui.go('reservas'); GC.ui.reservationForm(); setTimeout(() => document.querySelector('#modalForm [name=habitacionId]').click(), 50)`],
   ['usuarios', `GC.ui.go('usuarios')`, 'admin'], ['tarifas', `GC.ui.state.cfgOpen = { types: true }; GC.ui.go('configuracion')`, 'admin'], ['auditoria', `GC.ui.go('auditoria')`, 'admin']
 ];
 async function captures(page, dir) {
@@ -276,7 +385,9 @@ async function main() {
   try {
     await page.size(390, 844); await page.load();
     await page.send('Log.enable');
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     for (const [name, flow] of FLOWS) await run(`flujo · ${name}`, async p => { await flow(page, p); return p; });
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     for (const [w, h] of VIEWPORTS) for (const user of ['admin', 'recepcion']) for (const theme of ['claro', 'oscuro']) {
       await run(`${w} × ${h} · ${user} · ${theme}`, () => audit(page, user, theme, w, h, false));
     }

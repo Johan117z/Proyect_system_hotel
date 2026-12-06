@@ -30,6 +30,31 @@
   .segmented{display:flex}
   .segmented button{flex:1 1 auto;justify-content:center}
 
+  /* ---------- Listas desplegables propias ---------- */
+  .combo>label{position:relative}
+  .combo input[data-pick]{padding-right:40px;cursor:pointer;text-overflow:ellipsis;background:var(--surface);color:var(--text)}
+  .combo>label::after{content:"";position:absolute;right:16px;bottom:18px;width:8px;height:8px;border:solid var(--text-2);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+  .combo{scroll-margin-top:var(--s2)}
+  .combo-panel{margin-top:var(--s1);padding:var(--s2);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--r1);box-shadow:var(--shadow-lg)}
+  .combo-panel[hidden]{display:none}
+  .combo-search{width:100%;min-height:var(--touch);margin-bottom:var(--s2)}
+  .combo-note{margin:0 0 var(--s2);font-size:.8125rem;color:var(--text-2)}
+  .combo-list{max-height:min(280px,40vh);max-height:min(280px,40dvh);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--border)}
+  .combo-option{display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:52px;padding:var(--s2);border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--text);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+  .combo-option[aria-selected=true]{background:var(--tint);box-shadow:inset 3px 0 var(--gold-500)}
+  .combo-option span{font-size:.8125rem;color:var(--text-2)}
+  .combo-state{padding:var(--s3) var(--s2);margin:0}
+  .combo-state.error{color:var(--peligro)}
+  .combo-hidden summary{display:flex;align-items:center;min-height:var(--touch);font-size:.8125rem;font-weight:600;cursor:pointer}
+  .combo-hidden ul{max-height:200px;overflow-y:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:0}
+  .combo-hidden li{padding:var(--s2);border-top:1px solid var(--border);font-size:.8125rem}
+  .combo-hidden b,.combo-hidden span{display:block;overflow-wrap:anywhere}
+  .combo-warn{margin:var(--s1) 0 0;padding:var(--s2) var(--s3);border-radius:var(--r1);background:var(--mantenimiento-bg);color:var(--mantenimiento);font-size:.8125rem}
+
+  /* ---------- Estados de la consulta de disponibilidad ---------- */
+  #availResults{scroll-margin-top:calc(var(--topbar-h,64px) + var(--s2))}
+  .avail-loading{padding:var(--s5) var(--s3);text-align:center;color:var(--text-2)}
+
   /* ---------- B5. Contacto ---------- */
   .m-contact{display:flex;flex-wrap:wrap;gap:var(--s2);min-width:0}
   .m-contact .btn{flex:1 1 9rem;justify-content:flex-start;min-width:0;min-height:52px;padding-block:var(--s1);white-space:normal;text-align:left}

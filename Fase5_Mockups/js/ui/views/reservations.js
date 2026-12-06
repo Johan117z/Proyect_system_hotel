@@ -73,13 +73,39 @@ function bindNewGuest(f, gItems) {
   f.huespedId.addEventListener('input', noMatch);
 }
 
+/* Selector de habitación en móvil y tablet: solo las disponibles para las fechas elegidas, con el motivo de las demás */
+function roomPicker(f, rooms, label, id) {
+  const choices = () => V.roomChoices(GC.repo.db, { entrada: f.entrada.value, salida: f.salida.value, numHuespedes: f.numHuespedes.value }, id);
+  const name = r => `Hab. ${r.numero} · ${r.tipo}`;
+  const why = { reserva: 'con reserva en esas fechas', mantenimiento: 'en mantenimiento', capacidad: 'sin capacidad para esos huéspedes' };
+  ui.combo(f.habitacionId, {
+    source() {
+      const c = choices(), errors = Object.values(c.errors);
+      if (errors.length) return { items: [], error: `${errors[0]}. Corrija las fechas para ver las habitaciones.` };
+      const causes = Object.keys(why).map(k => [c.hidden.filter(h => h.causa === k).length, why[k]]).filter(([n]) => n);
+      return {
+        items: c.free.map(r => ({ value: label(r), title: name(r), sub: `Capacidad ${r.capacidad} · ${money(r.tarifa)} por noche` })),
+        note: `${plural(c.free.length, 'habitación disponible', 'habitaciones disponibles')} del ${fmtDate(f.entrada.value)} al ${fmtDate(f.salida.value)}.${causes.length ? ` No aparecen: ${causes.map(([n, t]) => `${n} ${t}`).join(', ')}.` : ''}`,
+        hidden: c.hidden.map(h => ({ title: name(h.room), motivo: h.motivo })),
+        empty: 'No hay habitaciones disponibles para estas fechas. Pruebe otras fechas o menos huéspedes.'
+      };
+    },
+    warn() {
+      const room = rooms.find(r => label(r) === f.habitacionId.value);
+      const out = room && choices().hidden.find(h => h.room.id === room.id);
+      return out ? `La habitación ${room.numero} no se puede reservar así: ${out.motivo}. Elija otra.` : '';
+    }
+  });
+}
+
 function reservationForm(opts) {
   const o = opts || {}, db = GC.repo.db, r = o.id ? db.reservations.find(x => x.id === o.id) : null;
   const guests = GC.guests.active(db), rooms = GC.rooms.active(db);
   if (!guests.length && !GC.auth.can('guests.create')) return ui.toast('Registre al menos un huésped antes de crear una reserva', 'warn');
   if (!rooms.length) return ui.toast('Registre al menos una habitación antes de crear una reserva', 'warn');
   const gItems = guests.map(g => [g.id, `${GC.guests.fullName(g)} · ${g.documento}`]);
-  const hItems = rooms.map(h => [h.id, `Hab. ${h.numero} · ${h.tipo} · capacidad ${h.capacidad} · ${money(h.tarifa)}`]);
+  const roomLabel = h => `Hab. ${h.numero} · ${h.tipo} · capacidad ${h.capacidad} · ${money(h.tarifa)}`;
+  const hItems = rooms.map(h => [h.id, roomLabel(h)]);
   const today = GC.clock.today();
   const entrada = r ? r.entrada : o.entrada || today, salida = r ? r.salida : o.salida || addDays(entrada, 1);
   const body = `<div class="form-grid">
@@ -110,6 +136,7 @@ function reservationForm(opts) {
       f.addEventListener('input', upd); f.addEventListener('change', upd); upd();
       if (f.metodoAnticipo) ui.segmentSelect(f.metodoAnticipo);
       bindNewGuest(f, gItems);
+      roomPicker(f, rooms, roomLabel, o.id);
     },
     onSave: f => ui.submit(() => V.save(data(f), o.id), x => `Reserva ${V.code(x)} ${o.id ? 'actualizada' : 'creada'}`)
   });

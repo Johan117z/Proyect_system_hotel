@@ -1,5 +1,18 @@
 # Cambios del prototipo (Fase 5)
 
+## 3.1.1 — 2026-12-05
+
+### Corregido
+- En un celular no se desplegaban las habitaciones disponibles. El selector «Habitación» usaba la lista nativa del navegador (`datalist`): con el campo ya precargado (Reservar desde Disponibilidad, calendario, mapa o Habitaciones) solo ofrecía esa misma habitación, incluía las ocupadas y su desplegable dependía de cada navegador. En móvil y tablet se reemplazó por una lista propia, también para el titular y la nacionalidad.
+- El selector de habitación muestra solo las disponibles para las fechas y el número de huéspedes, se actualiza al cambiarlos, explica por qué faltan las demás y avisa si la elegida deja de estar libre.
+- Disponibilidad: en móvil y tablet los resultados se actualizan al cambiar fechas o filtros, al pulsar «Consultar» la pantalla baja a ellos y en el teléfono las disponibles aparecen primero.
+- La consulta nunca falla en silencio: cargando, sin resultados, fechas no válidas o error con «Reintentar».
+- El escritorio conserva su aspecto; allí el selector sigue siendo la lista nativa.
+
+### Pruebas
+- Regresión de primer arranque en un origen nuevo (servidor local), fechas como las entrega el selector nativo, estados de la consulta, selector dentro de la hoja y reserva desde disponibilidad, calendario y mapa, con toques táctiles emulados.
+- No se pudo probar en un dispositivo real, en Safari de iOS ni con el motor WebKit.
+
 ## 3.1.0 — 2026-12-05
 
 ### Versión móvil

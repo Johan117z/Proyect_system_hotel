@@ -109,6 +109,7 @@ La misma base de código y las mismas reglas de negocio; en pantallas pequeñas 
 - **Navegación:** Panel, Reservas, Estadías, Habitaciones y «Más» (el resto, según el rol). La búsqueda se abre a pantalla completa; el menú de usuario muestra el rol, cierra la sesión y, solo al administrador, restablece la demo con confirmación.
 - **Hojas inferiores:** los diálogos y los menús «⋯» se abren desde abajo; los folios, la factura y la búsqueda ocupan toda la pantalla. El botón «atrás» del teléfono cierra la hoja (historial del navegador, compatible con `file://`).
 - **Listas:** las tablas pasan a tarjetas con los datos principales, un estado con ícono y texto, una acción principal y el resto en «⋯». Los filtros son una búsqueda, chips rápidos y una hoja «Filtros».
+- **Listas desplegables:** en móvil y tablet una lista propia reemplaza a `datalist`: tiene búsqueda y desplazamiento propios y se cierra al tocar fuera. La de habitaciones ofrece solo las disponibles y explica las demás.
 - **Sin hover:** los botones bloqueados muestran el motivo escrito y las «i» abren la definición al tocar.
 - **Entradas:** letra de 16 px, teclados de teléfono e importes, selector de fecha nativo, medios de pago como botones y pago dividido. Teléfonos y correos son enlaces `tel:` y `mailto:`.
 - **Calendario:** vista «Día» por defecto (cambia con botones o deslizando) y vista «Semana» con la columna de habitación fija y desplazamiento dentro de su caja.
