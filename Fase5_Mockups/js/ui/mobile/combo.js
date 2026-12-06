@@ -51,6 +51,8 @@ function combo(input, o) {
     if (search) search.value = '';
     panel.hidden = false; input.setAttribute('aria-expanded', 'true');
     paint();
+    // En un campo de texto libre, lo que ya está escrito queda seleccionado: al teclear se reemplaza y busca
+    if (!strict) root.setTimeout(() => { if (document.activeElement === input) input.select(); }, 0);
     field.scrollIntoView({ block: 'start' });
   }
   function close() {

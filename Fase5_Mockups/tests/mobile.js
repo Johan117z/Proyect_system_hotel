@@ -318,6 +318,17 @@ FLOWS.push(
       await d.get('GC.ui.closeModal()'); await sleep(200);
     }
   }],
+  ['nacionalidad: lista amplia en el teléfono, con búsqueda al escribir', async (page, p) => {
+    await page.size(360, 640); await page.fresh('recepcion');
+    const d = driver(page, p), input = '#modalForm [name=nacionalidad]', options = `[...document.querySelectorAll('#modalForm .combo:has([name=nacionalidad]) [role=option]')].map(o => o.dataset.value)`;
+    await d.tap('[data-tab="mas"]'); await d.tap('[data-go="huespedes"]'); await d.tap('#fab', 'Registrar huésped');
+    await d.tap(input, 'Nacionalidad');
+    d.check(await d.get(`${options}.length > 190 && ${options}[0] === 'Colombiana' && new Set(${options}).size === ${options}.length && ${options}.every(n => n === n.trim() && n.length > 3)`), 'faltan nacionalidades o hay repetidas');
+    await page.send('Input.insertText', { text: 'japo' }); await sleep(150);
+    d.check(await d.get(`${options}.join() === 'Japonesa'`), 'al escribir debe reemplazar el texto y filtrar: ' + await d.get(`document.querySelector('${input}').value`));
+    await d.tap('#modalForm .combo:has([name=nacionalidad]) [role=option]', 'Japonesa');
+    d.check(await d.get(`document.querySelector('${input}').value === 'Japonesa'`), 'no quedó la nacionalidad elegida');
+  }],
   ['reservar desde disponibilidad, calendario y mapa eligiendo habitación', async (page, p) => {
     await page.size(390, 844); await page.fresh('recepcion');
     const d = driver(page, p);

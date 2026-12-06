@@ -6,7 +6,21 @@ const { btn, menu, badge, table, field, input, select, check, action } = ui;
 ui.state.guestQuery = '';
 ui.state.showInactiveGuests = false;
 
-const NACIONALIDADES = ['Colombiana', 'Argentina', 'Brasileña', 'Chilena', 'Ecuatoriana', 'Española', 'Estadounidense', 'Mexicana', 'Peruana', 'Venezolana'];
+// Sugerencias: la colombiana primero y las demás en orden alfabético. El campo admite escribir cualquier otra.
+const NACIONALIDADES = ['Colombiana'].concat(`Afgana, Albanesa, Alemana, Andorrana, Angoleña, Antiguana, Argelina, Argentina, Armenia, Australiana, Austriaca, Azerbaiyana, Bahameña, Bangladesí,
+  Barbadense, Bareiní, Belga, Beliceña, Beninesa, Bielorrusa, Birmana, Boliviana, Bosnia, Botsuana, Brasileña, Británica, Bruneana, Búlgara, Burkinesa,
+  Burundesa, Butanesa, Caboverdiana, Camboyana, Camerunesa, Canadiense, Catarí, Centroafricana, Chadiana, Checa, Chilena, China, Chipriota, Comorense,
+  Congoleña, Costarricense, Croata, Cubana, Danesa, Dominicana, Dominiquesa, Ecuatoguineana, Ecuatoriana, Egipcia, Emiratí, Eritrea, Eslovaca, Eslovena,
+  Española, Esrilanquesa, Estadounidense, Estonia, Esuatiní, Etíope, Filipina, Finlandesa, Fiyiana, Francesa, Gabonesa, Gambiana, Georgiana, Ghanesa,
+  Granadina, Griega, Guatemalteca, Guineana, Guyanesa, Haitiana, Hondureña, Húngara, India, Indonesia, Iraní, Iraquí, Irlandesa, Islandesa, Israelí,
+  Italiana, Jamaiquina, Japonesa, Jordana, Kazaja, Keniana, Kirguisa, Kiribatiana, Kosovar, Kuwaití, Laosiana, Lesotense, Letona, Libanesa, Liberiana,
+  Libia, Liechtensteiniana, Lituana, Luxemburguesa, Macedonia, Malasia, Malauí, Maldiva, Maliense, Maltesa, Marfileña, Marroquí, Marshalesa, Mauriciana,
+  Mauritana, Mexicana, Micronesia, Moldava, Monegasca, Mongola, Montenegrina, Mozambiqueña, Namibia, Nauruana, Neerlandesa, Neozelandesa, Nepalí,
+  Nicaragüense, Nigeriana, Nigerina, Norcoreana, Noruega, Omaní, Pakistaní, Palauana, Palestina, Panameña, Papú, Paraguaya, Peruana, Polaca, Portuguesa,
+  Puertorriqueña, Ruandesa, Rumana, Rusa, Salomonense, Salvadoreña, Samoana, Sancristobaleña, Sanmarinense, Santalucense, Santotomense, Sanvicentina,
+  Saudí, Senegalesa, Serbia, Seychellense, Sierraleonesa, Singapurense, Siria, Somalí, Sudafricana, Sudanesa, Sueca, Suiza, Surcoreana, Surinamesa,
+  Sursudanesa, Tailandesa, Taiwanesa, Tanzana, Tayika, Timorense, Togolesa, Tongana, Trinitense, Tunecina, Turca, Turcomana, Tuvaluana, Ucraniana,
+  Ugandesa, Uruguaya, Uzbeka, Vanuatuense, Vaticana, Venezolana, Vietnamita, Yemení, Yibutiana, Zambiana, Zimbabuense`.split(',').map(n => n.trim()));
 
 function guestForm(id) {
   const db = GC.repo.db, g = id ? db.guests.find(x => x.id === id) : null, s = db.settings;

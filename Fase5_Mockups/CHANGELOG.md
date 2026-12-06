@@ -1,5 +1,10 @@
 # Cambios del prototipo (Fase 5)
 
+## 3.1.2 — 2026-12-05
+
+- Las sugerencias de nacionalidad pasan de 10 a 195; la colombiana aparece primero y se puede escribir cualquier otra.
+- En móvil y tablet, al tocar el campo de nacionalidad el texto queda seleccionado para buscar escribiendo.
+
 ## 3.1.1 — 2026-12-05
 
 ### Corregido
