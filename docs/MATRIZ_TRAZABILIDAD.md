@@ -1,12 +1,12 @@
-# Matriz de trazabilidad — System_hotel v2.1
+# Matriz de trazabilidad — System_hotel v2.2
 
-Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 2), sus reglas de negocio, su caso de uso (Fase 3), su implementación Java (Fase 6), su estructura en la base de datos (Fase 4) y su pantalla en el prototipo (Fase 5). El objetivo es que todos los artefactos describan **el mismo sistema**.
+Relaciona cada historia de usuario (Fase 1) con su requisito del SRS (Fase 2), sus reglas de negocio, su caso de uso (Fase 3), su implementación Java (Fase 6), su estructura en la base de datos (Fase 4) y su pantalla en el prototipo (Fase 5). El objetivo es que los artefactos describan **el mismo sistema** y que las diferencias queden a la vista: las del prototipo están en la sección 5.
 
 **Base oficial:** los documentos formales en PDF de las Fases 1 y 2 (14 historias, RF-01 a RF-14, RN-01 a RN-11). La v2.0 del SRS agrega RN-12 a RN-15.
 
 ## 1. Modelo canónico
 
-| Concepto | Valor único en SRS, UML, BD, Java y prototipo |
+| Concepto | Valor único en SRS, UML, BD y Java (el prototipo difiere en lo indicado en la sección 5) |
 | :--- | :--- |
 | Estados de habitación | `AVAILABLE` (Disponible) / `OCCUPIED` (Ocupada) / `MAINTENANCE` (Mantenimiento/Limpieza) |
 | Estados de reserva | `PENDING` → `ACTIVE` (check-in) → `COMPLETED` (check-out); `PENDING` → `CANCELLED` |
@@ -26,18 +26,18 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | HU-01 Registrar habitación | RF-01 | RN-01 | CU-01 | `RoomService.register`, `RoomFactory.create`, validaciones de `Room` / `SuiteRoom` | `rooms`: `uq_rooms_number`, `ck_rooms_*` | Habitaciones → Nueva |
 | HU-02 Modificar habitación | RF-02 | RN-14 | CU-01 | `RoomService.updateRate`, `RoomService.changeType` | `rooms.price_per_night`, `rooms.type`, `rooms.capacity` | Habitaciones → Editar |
-| HU-03 Eliminar habitación | RF-03 | RN-02 | CU-01 | `RoomService.delete` (baja lógica) | `rooms.is_active`; FK `RESTRICT` | Habitaciones → Eliminar |
-| HU-04 Listar habitaciones | RF-04 | — | CU-01 | `RoomService.getAll`, `RoomService.getByStatus` | `rooms.status` | Panel general, Habitaciones |
-| HU-05 Registrar huésped | RF-05 | RN-03 | — | `GuestService.register`, validaciones de `Person` | `guests`: `uq_guests_document`, `ck_guests_*` | Huéspedes → Registrar |
+| HU-03 Eliminar habitación | RF-03 | RN-02 | CU-01 | `RoomService.delete` (baja lógica) | `rooms.is_active`; FK `RESTRICT` | Habitaciones → menú ⋯ → Eliminar o Desactivar |
+| HU-04 Listar habitaciones | RF-04 | — | CU-01 | `RoomService.getAll`, `RoomService.getByStatus` | `rooms.status` | Panel (mapa), Habitaciones |
+| HU-05 Registrar huésped | RF-05 | RN-03 | — | `GuestService.register`, validaciones de `Person` | `guests`: `uq_guests_document`, `ck_guests_*` | Huéspedes → Registrar; Reservas → Registrar nuevo huésped |
 | HU-06 Actualizar huésped | RF-06 | — | — | `GuestService.update`, `Guest.updatePersonalInfo` | `guests.full_name`, `email`, `phone` | Huéspedes → Editar |
-| HU-07 Eliminar huésped | RF-07 | RN-04 | — | `GuestService.delete` (baja lógica) | `guests.is_active`; consulta de referencia RN-04 | Huéspedes → Eliminar |
-| HU-08 Consultar huéspedes | RF-08 | — | — | `GuestService.search` (sin mayúsculas ni tildes) | — | Huéspedes → Buscar |
+| HU-07 Eliminar huésped | RF-07 | RN-04 | — | `GuestService.delete` (baja lógica) | `guests.is_active`; consulta de referencia RN-04 | Huéspedes → menú ⋯ → Eliminar o Desactivar |
+| HU-08 Consultar huéspedes | RF-08 | — | — | `GuestService.search` (sin mayúsculas ni tildes) | — | Huéspedes (buscador); Ctrl+K |
 | HU-09 Crear reserva | RF-09 | RN-05, RN-13 | CU-02 | `ReservationService.create`, `Reservation.overlaps` | `reservations`, `ck_reservations_dates`, `ix_reservations_overlap` | Reservas → Nueva |
-| HU-10 Cancelar reserva | RF-10 | RN-06 | — | `ReservationService.cancel`, `Reservation.cancel` | `reservations.status = CANCELLED` | Reservas → Cancelar |
-| HU-11 Consultar disponibilidad | RF-11 | RN-07 | CU-02 | `ReservationService.getAvailableRooms` | Consulta de referencia RN-05/RN-07 | Disponibilidad |
-| HU-12 Check-in | RF-12 | RN-08, RN-15 | CU-03 | `ReservationService.checkIn`, `Reservation.checkIn(today)` | `reservations.status = ACTIVE`, `rooms.status = OCCUPIED` | Estadías → Check-in |
+| HU-10 Cancelar reserva | RF-10 | RN-06 | — | `ReservationService.cancel`, `Reservation.cancel` | `reservations.status = CANCELLED` | Reservas → menú ⋯ → Cancelar reserva |
+| HU-11 Consultar disponibilidad | RF-11 | RN-07 | CU-02 | `ReservationService.getAvailableRooms` | Consulta de referencia RN-05/RN-07 | Disponibilidad; Calendario |
+| HU-12 Check-in | RF-12 | RN-08, RN-15 | CU-03 | `ReservationService.checkIn`, `Reservation.checkIn(today)` | `reservations.status = ACTIVE`, `rooms.status = OCCUPIED` | Estadías, Reservas o Panel → Check-in |
 | HU-13 Check-out | RF-13 | RN-09, RN-10, RN-15 | CU-03 | `ReservationService.checkOut`, `Reservation.checkOut` | `payments` (cuenta saldada), `rooms.status = MAINTENANCE` | Estadías → Check-out |
-| HU-14 Generar factura | RF-14 | RN-11, RN-12 | CU-03 | `BillingService.addService`, `BillingService.generateInvoice`, `BillingService.registerPayment`, `Invoice`, `Payment` | `additional_services`, `invoices`, `payments`, `ck_invoices_total`, `trg_invoices_active_stay` y demás triggers | Estadías → Servicio / Factura / Cobrar; Facturación |
+| HU-14 Generar factura | RF-14 | RN-11, RN-12 | CU-03 | `BillingService.addService`, `BillingService.generateInvoice`, `BillingService.registerPayment`, `Invoice`, `Payment` | `additional_services`, `invoices`, `payments`, `ck_invoices_total`, `trg_invoices_active_stay` y demás triggers | Estadías → Servicio, Emitir factura, Registrar pago; Facturación |
 
 ## 3. Reglas de negocio
 
@@ -71,8 +71,25 @@ Relaciona cada historia de usuario (Fase 1) con su requisito del SRS v2.0 (Fase 
 | RNF06 Java 17 | `pom.xml`: `maven.compiler.release = 17`; solo librerías del JDK. |
 | RNF07 Formatos | `ConsoleUtils.readDate` / `formatDate` (dd/mm/aaaa), `readMoney` / `formatCop` (COP), `BigDecimal`. |
 
-## 5. Pendientes conocidos
+## 5. Prototipo (Fase 5): propuestas y diferencias
 
-1. Conectar la aplicación a la base de datos (riesgo R-01 del SRS).
-2. Control de acceso real en la aplicación (riesgo R-02); el prototipo solo lo demuestra.
-3. Registro de auditoría (riesgo R-03).
+Detalle en el Anexo E del SRS. Las rutas son relativas a `Fase5_Mockups/`. Nada de esta tabla está en la consola, la API, el UML ni la base de datos.
+
+| Propuesta | Afecta a | Implementación | Verificación |
+| :--- | :--- | :--- | :--- |
+| PP-01 Capacidad del hotel | RF-01 | `js/domain/admin.js`, `js/config/config.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-02 Numeración y herencia del tipo | RF-01, RF-02, RN-01 | `js/domain/rooms.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-03 Reservas | RF-09, RF-10 | `js/domain/reservations.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-04 Cuenta de la estadía | RF-13, RN-09, RN-10, RN-11 | `js/domain/folio.js`, `js/domain/stays.js` | `tests/rules.test.js` |
+| PP-05 Facturación y pagos | RF-14, RN-12 | `js/domain/billing.js`, `js/domain/stays.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-06 Indicadores de dinero | — | `js/domain/billing.js`, `js/domain/reports.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-07 Roles | Riesgo R-02 | `js/config/permissions.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-08 Auditoría | Riesgo R-03 | `js/domain/core.js`, `js/domain/admin.js` | `tests/rules.test.js` |
+| PP-09 Interfaz, temas y versión móvil | RNF03 | `css/`, `js/ui/` (móvil en `js/ui/mobile/`) | `tests/contrast.js`, `tests/browser.js`, `tests/mobile.js` |
+
+## 6. Pendientes conocidos
+
+1. Conectar la consola a la base de datos (riesgo R-01 del SRS; la API ya persiste en MySQL).
+2. Control de acceso real (riesgo R-02); el prototipo solo lo demuestra.
+3. Registro de auditoría en la API y la base de datos (riesgo R-03).
+4. Decidir qué propuestas del Anexo E se aprueban; las aprobadas exigen actualizar RF, RN, CA, UML, base de datos y código.

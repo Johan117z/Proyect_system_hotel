@@ -5,7 +5,7 @@
 | | |
 | :--- | :--- |
 | **Estándar** | IEEE Std 830-1998 |
-| **Versión** | 2.1 (amplía la v2.0 con la API REST; la v2.0 reemplazó la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
+| **Versión** | 2.2 (la v2.1 amplió la v2.0 con la API REST; la v2.2 añade el Anexo E con las propuestas del prototipo; la v2.0 reemplazó la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
 | **Aprendices** | Mateo Esteban Ramírez Garzón · Johan Andrés Liñán Esquivel |
 | **Instructor** | Carlos Julio |
 | **Programa** | Análisis y Desarrollo de Software (3239188) — SENA, Centro de la Industria, la Empresa y los Servicios, Neiva |
@@ -22,6 +22,8 @@ Este documento especifica de manera formal, completa y verificable los requisito
 La versión 2.0 conserva los 14 requisitos funcionales de la v1.0 (uno por cada historia de usuario de la Fase 1) y los alinea con lo construido en las fases siguientes: diagramas UML (Fase 3), base de datos relacional (Fase 4), prototipo de interfaz (Fase 5) y aplicación Java (Fase 6). La sección 4 resume los cambios.
 
 La versión 2.1 agrega una segunda forma de entrega, la API REST (Spring Boot + MySQL) con su cliente web, sin cambiar los 14 RF, las 15 RN ni los 28 CA. Todo lo que la v2.0 exige a la consola sigue vigente para la consola.
+
+La versión 2.2 registra en el Anexo E lo que propone el prototipo de la Fase 5. Son **propuestas marcadas [Prototipo], sin carácter obligatorio**: no cambian los 14 RF, las 15 RN ni los 28 CA, y no se exigen a la consola ni a la API.
 
 ### 1.2 Alcance del sistema
 
@@ -87,7 +89,7 @@ Su propósito es estandarizar los procesos de recepción, evitar datos duplicado
 
 ### 1.5 Visión general del documento
 
-La sección 2 describe el sistema, sus funciones, actores y restricciones. La sección 3 detalla los requisitos funcionales, no funcionales, interfaces, reglas de negocio y requisitos de datos; la 3.3.3 documenta específicamente la interfaz de comunicación de la API REST. El Anexo A contiene los 28 criterios de aceptación (uno positivo y uno negativo por HU); el Anexo B, la matriz de trazabilidad; el Anexo C, los riesgos y limitaciones; el Anexo D, las fichas de casos de uso en formato IEEE 830 (ID, Nombre, Actores, Precondiciones, Flujo Normal, Flujos Alternativos, Flujos Anormales/Excepciones y Postcondiciones). La sección 4 registra el control de cambios.
+La sección 2 describe el sistema, sus funciones, actores y restricciones. La sección 3 detalla los requisitos funcionales, no funcionales, interfaces, reglas de negocio y requisitos de datos; la 3.3.3 documenta específicamente la interfaz de comunicación de la API REST. El Anexo A contiene los 28 criterios de aceptación (uno positivo y uno negativo por HU); el Anexo B, la matriz de trazabilidad; el Anexo C, los riesgos y limitaciones; el Anexo D, las fichas de casos de uso en formato IEEE 830 (ID, Nombre, Actores, Precondiciones, Flujo Normal, Flujos Alternativos, Flujos Anormales/Excepciones y Postcondiciones); el Anexo E, las propuestas del prototipo de la Fase 5. La sección 4 registra el control de cambios.
 
 ---
 
@@ -368,8 +370,8 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | ID | Riesgo | Estado en la v2.0 |
 | :--- | :--- | :--- |
 | **R-01** | Pérdida de datos al cerrar la aplicación, porque no hay persistencia (RS-02). | **Abierto en la consola.** **Cerrado en la API:** la persistencia en MySQL 8 ya está conectada (RS-08 [API]). |
-| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola y en la API.** La API no tiene autenticación (RS-10 [API]) y CORS acepta `*` por defecto. El prototipo de la Fase 5 demuestra un control de acceso por roles (Administrador / Recepcionista), pero solo como propuesta: sus credenciales están dentro de la página y no son seguras. |
-| **R-03** | Sin registro de auditoría de quién realiza cada operación. | **Abierto.** La base de datos guarda fechas de creación, emisión y pago, pero no el usuario. |
+| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola y en la API.** La API no tiene autenticación (RS-10 [API]) y CORS acepta `*` por defecto. El prototipo de la Fase 5 demuestra un control de acceso por roles (Administrador / Recepcionista), pero solo como propuesta: sus credenciales están dentro de la página y no son seguras (ver PP-07). |
+| **R-03** | Sin registro de auditoría de quién realiza cada operación. | **Abierto** en la consola, la API y la base de datos, que guardan fechas de creación, emisión y pago, pero no el usuario. El prototipo muestra cómo sería (PP-08), sin valor probatorio porque vive en el navegador. |
 | **R-04** | Concurrencia no soportada: un único usuario por sesión. | **Abierto en la consola.** **Mitigada en la API:** `code_sequences` + `SELECT … FOR UPDATE` y transacción para RN-05 (RNF09 [API]). |
 | **R-05** | Formato de validación de contacto no definido. | **Cerrado:** correo con formato válido (máx. 80 caracteres) y teléfono de 10 dígitos (ver 3.5). |
 | **R-06** | Divergencia entre variantes: la consola y la API pueden evolucionar por separado y dejar de estar sincronizadas. | **Abierto.** Se mitiga manteniendo los 14 RF, las 15 RN y los 28 CA idénticos en ambas variantes, y revisando la matriz de trazabilidad en cada cambio. |
@@ -419,6 +421,55 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 
 ---
 
+## Anexo E. Propuestas del prototipo de la Fase 5
+
+Este anexo describe comportamiento demostrado en `Fase5_Mockups/` (HTML y JavaScript, datos ficticios guardados en el navegador). **[Prototipo]** significa propuesta pendiente de aprobación: no sustituye ningún RF, RN ni CA, y no está implementada en la consola, la API, los diagramas UML ni la base de datos.
+
+### E.1 Propuestas
+
+| ID | Tema | Propuesta [Prototipo] |
+| :--- | :--- | :--- |
+| PP-01 | Capacidad del hotel | El administrador define número de pisos, habitaciones máximas por piso y capacidad máxima por habitación. No puede reducir un límite por debajo de lo existente. Los rangos permitidos (1 a 30, 1 a 99 y 1 a 12) son supuestos de diseño. |
+| PP-02 | Habitaciones | El número es piso × 100 + consecutivo; el piso se elige de una lista y se sugiere el primer número libre. Capacidad, tarifa y cargo extra se heredan del tipo, con sobrescritura explícita. |
+| PP-03 | Reservas | Estado No-show, marca de reserva vencida, motivo de cancelación, acompañantes y anticipos. Aviso y confirmación si el mismo titular tiene otra reserva en fechas que se cruzan. |
+| PP-04 | Cuenta de la estadía | Liquidación noche por noche, salida anticipada (recalcular o cobrar lo reservado), noches excedidas e impuestos configurables. Se muestran consumido a hoy, proyectado a la salida, saldo a hoy y saldo a la salida. |
+| PP-05 | Facturación y pagos | Por defecto se factura solo lo consumido; antes de consumirlo, la factura se rotula «Anticipada». Ninguna factura se modifica: se anula con motivo y se emite otra. Hay facturas complementarias, pagos parciales y cobro dividido en varios medios en el check-out. |
+| PP-06 | Indicadores de dinero | Un solo cálculo: Facturado − Recaudado en facturas = Saldo de facturas. Se presentan aparte los anticipos sin facturar y las cuentas abiertas. |
+| PP-07 | Roles | Administrador y Recepcionista. La recepción no ve totales de ingresos ni saldos del hotel: ve su turno, las facturas que emitió y las cifras de cada cuenta que atiende. |
+| PP-08 | Auditoría | Usuario, fecha, acción y valor anterior → nuevo; intentos denegados e inicios de sesión fallidos (nunca la clave); filtros por usuario, acción y fechas. |
+| PP-09 | Interfaz y accesibilidad | Diseño adaptable con interfaz propia para móvil y tablet (barra inferior, tarjetas y hojas), calendario de ocupación, reportes con CSV, búsqueda global y tema claro u oscuro con preferencia guardada. Objetivo WCAG 2.2 AA: contraste verificado; falta prueba con lector de pantalla, auditoría formal y pruebas sistemáticas en dispositivos reales. |
+
+### E.2 Diferencias con las reglas vigentes
+
+Si una propuesta se aprueba, estas reglas tendrían que reescribirse:
+
+| Vigente | En el prototipo |
+| :--- | :--- |
+| RF-01 y 3.5: número de 1 a 65535; capacidad de 1 a 255 | Número derivado del piso y límites definidos en PP-01 |
+| RN-01: no se reutiliza el número de una habitación eliminada | Una habitación sin ningún registro asociado se borra y su número queda libre; las desactivadas lo conservan |
+| 1.3: estados `AVAILABLE`, `OCCUPIED`, `MAINTENANCE` | Disponible, Ocupada, Limpieza y Mantenimiento (este último por rango de fechas) |
+| 1.3: cuatro estados de reserva | Se agrega No-show |
+| RF-05: nombre completo y documento de 6 a 10 dígitos | Nombres y apellidos, tipo de documento, nacionalidad y consentimiento; los extranjeros admiten otros formatos de documento y teléfono |
+| RF-14: pago total de la factura | Pagos parciales y anticipos |
+| RN-09: el check-out exige la cuenta saldada | Se exige por defecto; la exigencia es configurable |
+| RN-10: la habitación queda en Mantenimiento/Limpieza | Queda en Limpieza |
+| RN-11: noches de la reserva × tarifa + cargo extra + servicios | Noches según la salida real y la política aplicada, más impuestos activos |
+| RN-12: una factura por estadía, que no se anula | Anulación con motivo y varias facturas por estadía |
+
+### E.3 Pendiente de validación normativa
+
+Son parámetros editables del prototipo. Ninguno debe leerse como norma vigente.
+
+| Tema | Fuente |
+| :--- | :--- |
+| Impuestos: tarifas, base y exenciones | [Citar fuente aquí] |
+| Facturación electrónica (DIAN) y leyenda de la factura | [Citar fuente aquí] |
+| Tratamiento de datos personales y consentimiento | [Citar fuente aquí] |
+| Reporte de huéspedes extranjeros | [Citar fuente aquí] |
+| Devolución de anticipos | [Citar fuente aquí] |
+
+---
+
 ## 4. Control de cambios
 
 | Versión | Cambio | Motivo |
@@ -433,3 +484,4 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | 2.0 | RN-11 fija la tarifa y el cargo extra en el check-in; RN-13 limita la anticipación y la duración de las reservas (cambios posteriores al PDF v2.0). | Cobrar lo acordado y evitar fechas sin sentido. |
 | 2.0 | Anexo B corregido (la tabla de la v1.0 tenía filas desalineadas) y Anexo C con el estado de cada riesgo. | Trazabilidad verificable. |
 | 2.1 | Se añade la variante API REST (Spring Boot + MySQL) con sus propios RS-07 a RS-10, RNF08 a RNF10, interfaces 3.3.1 a 3.3.3, columna de endpoints en el Anexo B y riesgos R-01 cerrado/R-06 nuevo en el Anexo C. RNF06 distingue Java 17 (consola) y Java 25 (API). Los 14 RF, las 15 RN y los 28 CA no cambian. | Ampliar el alcance documentado sin romper lo ya aprobado en la v2.0. |
+| 2.2 | Se añade el Anexo E con las propuestas del prototipo de la Fase 5 (PP-01 a PP-09), sus diferencias con las reglas vigentes y los puntos pendientes de validación normativa; se actualizan las notas de R-02 y R-03. Los 14 RF, las 15 RN y los 28 CA no cambian. | Registrar lo que muestra el prototipo sin convertirlo en requisito antes de aprobarlo. |

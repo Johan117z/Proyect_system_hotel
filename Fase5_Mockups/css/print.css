@@ -1,0 +1,15 @@
+@media print{
+  @page{margin:14mm}
+  body{background:#fff;color:#000}
+  .sidebar,.topbar,.toasts,.scrim,.skip,.btn,.toolbar,.menu-pop,.tooltip,.modal-backdrop{display:none!important}
+  .app{display:block}
+  .table-wrap{max-height:none;overflow:visible;box-shadow:none}
+  /* "Imprimir" de una factura: solo la factura */
+  body.printing>*:not(#printRoot){display:none!important}
+  body.printing #printRoot{display:block}
+  #printRoot .invoice{font-size:12.5px}
+  #printRoot .badge{border:1px solid currentColor}
+  #printRoot .meta{background:#fff;border:1px solid var(--border-strong)}
+  #printRoot tr{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

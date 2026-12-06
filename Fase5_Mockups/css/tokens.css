@@ -1,0 +1,77 @@
+/* Tokens de diseño "hospitalidad editorial". El contraste se verifica con: node tests/contrast.js */
+:root{
+  /* Marca */
+  --navy-950:#0B1430; --navy-900:#12204A; --navy-700:#223A7A; --navy-100:#E3E8F5;
+  --gold-500:#C8A24A;  /* solo detalles, líneas e iconos activos sobre azul */
+  --gold-600:#86661F;  /* texto dorado sobre claro */
+  --gold-100:#F6EEDA;
+  /* Neutros cálidos */
+  --bg:#F6F4EF; --surface:#FFFFFF; --surface-2:#FBFAF7; --border:#E7E2D7; --border-strong:#D3CCBC;
+  --control-border:#8B8475;  /* borde de campos: necesita 3:1 */
+  --text:#121629; --text-2:#4B5265; --text-3:#626A7D;
+  --on-navy:#FFFFFF; --on-navy-2:#C3CBE4;
+  /* Estados: texto / fondo */
+  --disponible:#136B4B; --disponible-bg:#E3F3EB;
+  --ocupada:#A82E2B; --ocupada-bg:#FBE8E6;
+  --limpieza:#0F6580; --limpieza-bg:#E0F0F5;
+  --mantenimiento:#8F5A00; --mantenimiento-bg:#FFF0D1;
+  --pendiente:#3947A6; --pendiente-bg:#E8EAF9;
+  --finalizada:#4B5265; --finalizada-bg:#ECEAE4;
+  --estadia:#223A7A; --estadia-bg:#E3E8F5;
+  --peligro:#B42318; --peligro-bg:#FDECEA;
+  /* Series de gráficos (validadas contra daltonismo; siempre con leyenda y valores) */
+  --series-1:#2a78d6; --series-2:#1baf7a; --series-3:#eda100;
+  /* Papeles que cambian con el tema */
+  --raised:#FFFFFF;                       /* modales, menús y avisos */
+  --ink-strong:var(--navy-900); --accent:var(--navy-700); --tint:var(--navy-100);
+  --primary:var(--navy-900); --primary-hover:var(--navy-700); --on-primary:#FFFFFF;
+  --danger-solid:#B42318;
+  --topbar-bg:rgba(251,250,247,.94); --scrim:rgba(11,20,48,.55);
+  --focus-shadow:rgba(34,58,122,.25);
+  --tip-bg:var(--navy-950); --tip-text:#FFFFFF;
+  --chart-bar:var(--navy-700); --chart-today:var(--navy-900); --chart-hit:rgba(34,58,122,.07);
+  --illus-base:var(--navy-900); --sidebar-edge:transparent;
+  /* Bombilla */
+  --bulb-glass-on:#F7C948; --bulb-edge-on:#8A6200; --bulb-filament-on:#7A3E00; --bulb-ray:#B7860B;
+  /* Tipografía */
+  --serif:Fraunces,"Playfair Display",Georgia,"Times New Roman",serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  /* Escala 4/8 */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --r1:10px; --r2:14px; --r3:20px;
+  --shadow:0 1px 2px rgba(11,20,48,.05),0 6px 20px rgba(11,20,48,.06);
+  --shadow-lg:0 4px 12px rgba(11,20,48,.12),0 28px 64px rgba(11,20,48,.24);
+  --ease:180ms ease-out;
+  --touch:40px;
+  color-scheme:light;
+}
+
+/* Tema oscuro: la profundidad se marca con luminosidad y bordes, no con sombras.
+   Solo en pantalla: lo impreso (facturas incluidas) sale siempre en tema claro. */
+@media screen{
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --gold-500:#D9B45E; --gold-600:#D9B45E; --gold-100:rgba(217,180,94,.14);
+    --bg:#0A1022; --surface:#121A33; --surface-2:#172042; --raised:#172042; --border:#25305A; --border-strong:#36436F;
+    --control-border:#737FA8;
+    --text:#E8EBF5; --text-2:#B4BBD0; --text-3:#8F98B3;
+    --disponible:#7ADCB0; --disponible-bg:rgba(76,200,150,.15);
+    --ocupada:#FFA8A4; --ocupada-bg:rgba(255,110,105,.16);
+    --limpieza:#86D5EE; --limpieza-bg:rgba(75,180,215,.16);
+    --mantenimiento:#F4C76E; --mantenimiento-bg:rgba(235,170,60,.15);
+    --pendiente:#B9C2FF; --pendiente-bg:rgba(125,140,255,.18);
+    --finalizada:#B4BBD0; --finalizada-bg:rgba(180,187,208,.11);
+    --estadia:#ADC4FF; --estadia-bg:rgba(105,145,255,.18);
+    --peligro:#FFA59B; --peligro-bg:rgba(255,105,90,.16);
+    --ink-strong:#E8EBF5; --accent:#9DB0EE; --tint:#222D57;
+    --primary:#D9B45E; --primary-hover:#E8C97E; --on-primary:#0B1430;
+    --topbar-bg:rgba(18,26,51,.94); --scrim:rgba(2,5,14,.72);
+    --focus-shadow:rgba(157,176,238,.35);
+    --tip-bg:#E8EBF5; --tip-text:#0A1022;
+    --chart-bar:#6F86D6; --chart-today:#B9C8FF; --chart-hit:rgba(157,176,238,.12);
+    --illus-base:#6F86D6; --sidebar-edge:#25305A;
+    --series-1:#3987e5; --series-2:#199e70; --series-3:#c98500;
+    --bulb-glass-on:#F7C948; --bulb-edge-on:#E0A92E; --bulb-ray:#F7C948;
+    --shadow:none; --shadow-lg:0 0 0 1px #36436F;
+  }
+}
