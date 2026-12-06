@@ -11,7 +11,7 @@
 
 ### Pruebas
 - Regresión de primer arranque en un origen nuevo (servidor local), fechas como las entrega el selector nativo, estados de la consulta, selector dentro de la hoja y reserva desde disponibilidad, calendario y mapa, con toques táctiles emulados.
-- No se pudo probar en un dispositivo real, en Safari de iOS ni con el motor WebKit.
+- La corrección se confirmó después en el celular donde se reportó el fallo. No se probó en Safari de iOS ni con el motor WebKit.
 
 ## 3.1.0 — 2026-12-05
 

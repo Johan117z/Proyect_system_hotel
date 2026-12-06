@@ -11,7 +11,7 @@ Verificado el 2026-12-05 en Chrome sin ventana: 46 de 46 pruebas de Node; 209 de
 | C · Pantalla por pantalla | Parcial | En el calendario «Semana» los nombres largos se recortan dentro de las barras |
 | D · Táctil, accesibilidad y rendimiento | Parcial | Los rótulos de la barra inferior no crecen más allá de 12 px; falta probar teclado externo |
 | E · Verificación | Parcial | Todo es emulado; las capturas están en `capturas-movil/` |
-| «No se despliegan las habitaciones disponibles» (reportado en un celular) | Por confirmar | Corregido en el código (3.1.1): la lista nativa se reemplazó en móvil y tablet. Falta confirmarlo en el teléfono donde se vio |
+| «No se despliegan las habitaciones disponibles» (reportado en un celular) | Corregido | En móvil y tablet la lista nativa se reemplazó por una propia (3.1.1). Confirmado en el celular donde se reportó |
 | Escritorio sin cambios de diseño | Corregido | Comparado por capturas contra la versión anterior a 1024, 1280 y 1440 px con la letra por defecto |
 | Selector de habitación en escritorio | Sin cambio (decidido) | Sigue con la lista nativa; una habitación ocupada se rechaza al validar |
 | Dispositivos reales, Safari de iOS, Firefox y lectores de pantalla móviles | Pendiente | No se probaron de forma sistemática |

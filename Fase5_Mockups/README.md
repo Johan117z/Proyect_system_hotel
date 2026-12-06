@@ -130,7 +130,7 @@ En el celular abra `http://DIRECCION_IP:8000`. Si no carga, permita Python en el
 
 ### Límites conocidos
 
-- La verificación automática es una emulación en Chrome sin ventana. En un teléfono real solo se hizo una prueba informal, de la que salió la corrección 3.1.1, aún **por confirmar** en ese equipo. **No se probó** en Safari de iOS, en Firefox, con el motor WebKit, con lectores de pantalla móviles (TalkBack, VoiceOver), ni de forma sistemática el teclado virtual, la muesca o la barra de gestos.
+- La verificación automática es una emulación en Chrome sin ventana. En un teléfono real solo se hizo una prueba informal, de la que salió la corrección 3.1.1, confirmada después en ese equipo. **No se probó** en Safari de iOS, en Firefox, con el motor WebKit, con lectores de pantalla móviles (TalkBack, VoiceOver), ni de forma sistemática el teclado virtual, la muesca o la barra de gestos.
 - En la vista «Semana» del calendario los nombres largos se recortan dentro de las barras; el nombre completo está en la vista «Día» y al tocar la barra.
 - Las filas de chips se desplazan en horizontal dentro de su caja: la última opción puede quedar parcialmente a la vista.
 - Los rótulos de la barra inferior no crecen más allá de 12 px al ampliar el texto.
