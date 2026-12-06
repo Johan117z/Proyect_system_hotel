@@ -48,6 +48,8 @@ function renderFab() {
   $('#app').classList.toggle('has-fab', show);
 }
 function shellRefresh() {
+  const doc = document.documentElement;
+  doc.classList.toggle('big-text', parseFloat(getComputedStyle(doc).fontSize) > 16);
   renderTabs(); renderFab();
   $('#userBtn .avatar').textContent = GC.auth.user().nombre.charAt(0).toUpperCase();
   $('#searchBtn').setAttribute('aria-label', ui.isCompact() ? 'Buscar' : 'Búsqueda global (Ctrl+K)');

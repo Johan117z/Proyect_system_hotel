@@ -280,8 +280,8 @@ async function main() {
     for (const [w, h] of VIEWPORTS) for (const user of ['admin', 'recepcion']) for (const theme of ['claro', 'oscuro']) {
       await run(`${w} × ${h} · ${user} · ${theme}`, () => audit(page, user, theme, w, h, false));
     }
-    for (const [w, h] of [[360, 640], [390, 844], [844, 390], [768, 1024]]) for (const user of ['admin', 'recepcion']) {
-      await run(`texto al 200 % · ${w} × ${h} · ${user}`, () => audit(page, user, 'claro', w, h, true));
+    for (const [w, h] of VIEWPORTS) for (const user of ['admin', 'recepcion']) for (const theme of ['claro', 'oscuro']) {
+      await run(`texto al 200 % · ${w} × ${h} · ${user} · ${theme}`, () => audit(page, user, theme, w, h, true));
     }
     if (shots) await captures(page, shots);
   } finally { await page.close(); }

@@ -124,7 +124,7 @@ Los estilos móviles están en `css/mobile.css`, dentro de media queries; las pa
 - Las filas de chips se desplazan en horizontal dentro de su caja: la última opción puede quedar parcialmente a la vista.
 - Los rótulos de la barra inferior no crecen más allá de 12 px al ampliar el texto.
 - El botón flotante puede cubrir parte de la lista mientras se desplaza; al final hay espacio reservado para que nada quede debajo.
-- Con texto al 200 % en tablet, las tablas anchas se desplazan dentro de su caja.
+- Con el texto al 200 %, en tablet y escritorio las tablas anchas se desplazan dentro de su caja.
 - El escritorio se ve igual con el tamaño de letra por defecto (16 px). Como las letras pasaron a `rem`, ahora también responde si la persona elige otro tamaño en el navegador.
 
 ### Mejora futura

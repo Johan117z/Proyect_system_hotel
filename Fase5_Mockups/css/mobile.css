@@ -2,6 +2,12 @@
    Salvo las primeras líneas (ocultar lo que solo existe en móvil), todo vive dentro de media queries.
    Los tamaños de letra van en rem para respetar el tamaño de texto que elija la persona. */
 .tabbar,.fab,.grab,#userBtn{display:none}
+/* Solo con el texto del navegador ampliado: las tablas anchas se desplazan dentro de su caja en cualquier ancho */
+.big-text .table-wrap{position:relative;overflow-x:auto}
+.big-text .cal-name{overflow-wrap:anywhere}
+.big-text .cal-name small,.big-text .kpi .sub{white-space:normal;overflow:visible}
+.big-text .card-actions,.big-text .row-actions{flex-wrap:wrap}
+.big-text .kpis{grid-auto-rows:auto}
 
 /* ================= Móvil y tablet: interfaz táctil ================= */
 @media screen and (max-width:1023.98px){
