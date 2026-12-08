@@ -78,8 +78,8 @@ En Linux o macOS el segundo comando es `./mvnw spring-boot:run`. Lee `../../.env
 
 | Dirección | Interfaz | Dónde guarda |
 | :--- | :--- | :--- |
-| http://localhost:8080/app | Prototipo final (Fase 5) | Un documento JSON en la tabla `app_state` |
-| http://localhost:8080/ | Frontend de la API (Fase 6) | Las tablas relacionales |
+| http://localhost:8080/ | Prototipo final (Fase 5), también en `/app` | Un documento JSON en la tabla `app_state` |
+| http://localhost:8080/index.html | Frontend de la API (Fase 6) | Las tablas relacionales |
 
 Los datos de ambas son independientes.
 

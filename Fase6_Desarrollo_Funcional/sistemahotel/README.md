@@ -30,7 +30,7 @@ src/main/java/com/mateojohan/sistemahotel
 1. En la raíz del proyecto, copiar `.env.example` como `.env` y completar sus valores ([guía](../../README.md#variables-de-entorno)).
 2. Desde la raíz, levantar la base de datos: `docker compose --env-file .env -f docker/docker-compose.yml up -d`. Crea el contenedor `hotel-mysql` y carga `script_hotel_db.sql` (tablas, CHECK, triggers y datos de prueba) la primera vez.
 3. En esta carpeta, ejecutar `./mvnw spring-boot:run` (PowerShell: `.\mvnw.cmd spring-boot:run`). Si falta una variable de la base de datos, la aplicación no arranca.
-4. Abrir **http://localhost:8080/** en el navegador. Ahí se carga el frontend.
+4. Abrir **http://localhost:8080/index.html** en el navegador. Ahí se carga el frontend de la API; la dirección principal abre el prototipo de la Fase 5.
 
 - `ddl-auto=none`: Hibernate no modifica el esquema; el script SQL es la fuente de verdad.
 - El test `SistemahotelApplicationTests` levanta el contexto completo, así que necesita la base de datos activa.
