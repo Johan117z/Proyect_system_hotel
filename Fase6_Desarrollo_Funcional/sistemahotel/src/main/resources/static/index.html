@@ -283,18 +283,6 @@ table.table{width:100%;border-collapse:collapse;min-width:640px}
           <div id="loginError" class="form-error" role="alert" hidden></div>
           <button class="btn btn-primary btn-block" type="submit">Ingresar</button>
         </form>
-        <div class="demo-box">
-          <p>Acceso rápido · demostración académica</p>
-          <p class="small" style="margin:-4px 0 10px">Los roles se aplican en la interfaz; la API aún no exige autenticación (riesgo R-02).</p>
-          <div class="demo-grid">
-            <button type="button" class="demo-btn" data-quick="admin">
-              <span class="dav a">A</span><span><b>Administrador</b><small>admin / admin123 · acceso total</small></span>
-            </button>
-            <button type="button" class="demo-btn" data-quick="recepcion">
-              <span class="dav r">R</span><span><b>Recepcionista</b><small>recepcion / recep123 · permisos operativos</small></span>
-            </button>
-          </div>
-        </div>
       </div>
     </section>
   </div>
@@ -332,27 +320,23 @@ table.table{width:100%;border-collapse:collapse;min-width:640px}
 
 /* =====================================================================
    0. CONEXIÓN CON LA API REST (Spring Boot)
-   Si la página la sirve Spring Boot (puerto 8080) se usan rutas relativas.
-   Si se abre aparte con Live Server, la API se busca en el MISMO equipo que sirvió
-   la página, puerto 8080: así funciona en intranet (http://10.3.226.164:5500 ->
-   http://10.3.226.164:8080). Con file:// se usa localhost.
+   La página la sirve el mismo Spring Boot, así que usa rutas relativas: no necesita
+   saber el equipo ni el puerto, y no lee ninguna variable de entorno.
    Toda respuesta llega en el wrapper { success, data, error, meta }.
    ===================================================================== */
-const API_BASE = location.port === '8080' ? '' : `http://${location.hostname || 'localhost'}:8080`;
-
 class ApiError extends Error {
   constructor(message, status, code, details) { super(message); this.status = status; this.code = code; this.details = details || null; }
 }
 async function api(method, path, body) {
   let resp;
   try {
-    resp = await fetch(`${API_BASE}/api${path}`, {
+    resp = await fetch(`/api${path}`, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined
     });
   } catch (e) {
-    throw new ApiError(`No hay conexión con la API (${API_BASE || location.origin}). Verifique que el backend esté encendido.`, 0, 'NETWORK');
+    throw new ApiError(`No hay conexión con la API (${location.origin}). Verifique que el backend esté encendido.`, 0, 'NETWORK');
   }
   let json = null;
   try { json = await resp.json(); } catch (e) { /* respuesta sin cuerpo JSON */ }

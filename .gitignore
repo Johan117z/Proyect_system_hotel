@@ -1,3 +1,8 @@
 ﻿**/target/
 *.class
 *.jar
+
+# Variables de entorno: solo se versiona la plantilla
+.env
+.env.*
+!.env.example

@@ -69,6 +69,33 @@
 
 	<build>
 		<plugins>
+			<!-- Copia el prototipo de la Fase 5 a static/app para servirlo en http://localhost:8080/app -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>prototipo-fase5</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/static/app</outputDirectory>
+							<resources>
+								<resource>
+									<directory>${project.basedir}/../../Fase5_Mockups</directory>
+									<includes>
+										<include>index.html</include>
+										<include>css/**</include>
+										<include>js/**</include>
+									</includes>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

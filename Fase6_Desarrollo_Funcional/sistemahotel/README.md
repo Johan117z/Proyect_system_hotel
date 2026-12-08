@@ -27,12 +27,10 @@ src/main/java/com/mateojohan/sistemahotel
 
 ## Puesta en marcha
 
-1. Crear la base de datos con `src/main/resources/db/script_hotel_db.sql`, que es una copia de `Fase4_Base_Datos/script_hotel_db.sql`. Ese script define las tablas, los CHECK, los triggers y los datos de prueba. Spring no lo ejecuta solo: se carga a mano.
-   - CMD / Git Bash: `docker exec -i hotel-mysql mysql -uroot -proot < src/main/resources/db/script_hotel_db.sql`
-   - PowerShell: `Get-Content src/main/resources/db/script_hotel_db.sql -Raw | docker exec -i hotel-mysql mysql -uroot -proot`
-2. Ajustar `DB_URL`, `DB_USER` y `DB_PASSWORD`, o dejar los valores por defecto de `application.properties` (`localhost:3306`, `root/root`).
-3. Ejecutar `./mvnw spring-boot:run`.
-4. Abrir **http://localhost:8080/** en el navegador. Ahí se carga el frontend.
+1. En la raíz del proyecto, copiar `.env.example` como `.env` y completar sus valores ([guía](../../README.md#variables-de-entorno)).
+2. Desde la raíz, levantar la base de datos: `docker compose --env-file .env -f docker/docker-compose.yml up -d`. Crea el contenedor `hotel-mysql` y carga `script_hotel_db.sql` (tablas, CHECK, triggers y datos de prueba) la primera vez.
+3. En esta carpeta, ejecutar `./mvnw spring-boot:run` (PowerShell: `.\mvnw.cmd spring-boot:run`). Si falta una variable de la base de datos, la aplicación no arranca.
+4. Abrir **http://localhost:8080/index.html** en el navegador. Ahí se carga el frontend de la API; la dirección principal abre el prototipo de la Fase 5.
 
 - `ddl-auto=none`: Hibernate no modifica el esquema; el script SQL es la fuente de verdad.
 - El test `SistemahotelApplicationTests` levanta el contexto completo, así que necesita la base de datos activa.
@@ -53,7 +51,7 @@ src/main/java/com/mateojohan/sistemahotel
 
 - **Validación en dos capas:** el formulario valida antes de enviar y la API vuelve a validar. Los errores de la API se muestran en la ventana del formulario: el mensaje general con la regla (por ejemplo "(RN-05)") y cada campo marcado en rojo según `error.details`.
 - **Login y roles:** el inicio de sesión con roles (Administrador / Recepcionista) funciona solo en la interfaz; la API aún no exige autenticación (riesgo R-02).
-- **Abrirlo aparte:** también funciona abierto desde Live Server o `file://`. En ese caso llama a `http://localhost:8080` y necesita CORS (`config/CorsConfig`).
+- **Mismo servidor:** la página usa rutas relativas, así que debe abrirse desde Spring Boot; no funciona desde Live Server ni con `file://`.
 
 ## Formato de respuesta (wrapper)
 

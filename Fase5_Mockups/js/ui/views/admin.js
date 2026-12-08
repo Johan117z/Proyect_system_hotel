@@ -15,7 +15,7 @@ function userForm(id) {
     body: `<div class="form-grid">${field({ label: 'Nombre completo *', control: input('nombre', u && u.nombre, 'maxlength="60"'), span: true })}
       ${field({ label: 'Usuario *', control: input('user', u && u.user, `maxlength="20" autocomplete="off" ${u ? 'readonly' : ''}`) })}
       ${field({ label: 'Rol *', control: select('role', Object.entries(GC.ROLES), u ? u.role : 'recepcion') })}
-      ${field({ label: u ? 'Nueva clave (opcional)' : 'Clave *', control: input('pass', '', 'type="password" autocomplete="new-password" maxlength="60"'), span: true, hint: 'Mínimo 8 caracteres. En esta demostración las claves se guardan en el navegador y no son seguras.' })}</div>`,
+      ${field({ label: u ? 'Nueva clave (opcional)' : 'Clave *', control: input('pass', '', 'type="password" autocomplete="new-password" maxlength="60"'), span: true, hint: 'Mínimo 8 caracteres.' })}</div>`,
     validate: f => A.validateUser(GC.repo.db, data(f), id),
     onSave: f => ui.submit(() => A.saveUser(data(f), id), x => `Usuario ${x.user} ${id ? 'actualizado' : 'creado'}`)
   });

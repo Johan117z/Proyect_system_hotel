@@ -1,0 +1,26 @@
+# Base de datos MySQL del hotel. Ejecutar desde la raíz del proyecto:
+#   docker compose --env-file .env -f docker/docker-compose.yml up -d
+name: hotel
+
+services:
+  mysql:
+    image: mysql:8.4.13
+    container_name: ${MYSQL_CONTAINER_NAME:?falta en .env}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?falta en .env}
+    ports:
+      # Solo accesible desde este equipo
+      - "127.0.0.1:${MYSQL_HOST_PORT:?falta en .env}:3306"
+    volumes:
+      - datos:/var/lib/mysql
+      # Se ejecuta una sola vez, cuando el volumen está vacío
+      - ../Fase4_Base_Datos/script_hotel_db.sql:/docker-entrypoint-initdb.d/01_script_hotel_db.sql:ro
+    healthcheck:
+      # Por TCP: durante la carga inicial MySQL no abre el puerto
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  datos:
