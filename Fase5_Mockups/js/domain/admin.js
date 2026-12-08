@@ -21,20 +21,24 @@ function validateUser(db, d, id) {
     if (me && me.id === id) e.role = 'No puede cambiar su propio rol';
   }
   const pass = String(d.pass || '');
-  if ((!prev || pass) && pass.length < 8) e.pass = 'La clave debe tener al menos 8 caracteres';
+  if (GC.repo.isServer() && (!prev || pass) && pass.length < 8) e.pass = 'La clave debe tener al menos 8 caracteres';
   return e;
 }
 function saveUser(data, id) {
   return command('users.manage', db => {
     throwFirst(validateUser(db, data, id));
     let u, cambios = [];
+    const fields = { nombre: data.nombre.trim(), role: data.role };
     if (id) {
       u = find(db, 'users', id, 'El usuario');
-      cambios = diff(u, { nombre: data.nombre.trim(), role: data.role }, [['nombre', 'Nombre'], ['role', 'Rol', x => GC.ROLES[x]]]);
-      if (data.pass) cambios = cambios.concat(change('Clave', '(oculta)', '(cambiada)'));
-      u.nombre = data.nombre.trim(); u.role = data.role; if (data.pass) u.pass = data.pass;
+      cambios = diff(u, fields, [['nombre', 'Nombre'], ['role', 'Rol', x => GC.ROLES[x]]]);
+      if (data.pass && GC.repo.isServer()) cambios = cambios.concat(change('Clave', '(oculta)', '(cambiada)'));
     }
-    else { u = { id: GC.repo.nextId(db, 'user'), user: data.user.trim().toLowerCase(), nombre: data.nombre.trim(), role: data.role, pass: data.pass, activo: true }; db.users.push(u); }
+    const user = id ? u.user : data.user.trim().toLowerCase();
+    // Con servidor, el usuario y el hash de su clave se guardan en la API, nunca en estos datos
+    const saved = GC.repo.isServer() ? GC.repo.saveUser(Object.assign({ user, password: data.pass || null }, fields), id) : null;
+    if (id) Object.assign(u, fields);
+    else { u = saved || Object.assign({ id: GC.repo.nextId(db, 'user'), user, activo: true }, fields); db.users.push(u); }
     audit(db, id ? 'Editar' : 'Crear', 'Usuario', `${u.user} · ${GC.ROLES[u.role]}`, cambios);
     return u;
   });
@@ -49,6 +53,7 @@ function setUserActive(id, active) {
   return command('users.manage', db => {
     const u = find(db, 'users', id, 'El usuario');
     if (!active) { const why = userBlockReason(db, id); assert(!why, why); }
+    if (GC.repo.isServer()) GC.repo.setUserActive(id, active);
     u.activo = active;
     audit(db, active ? 'Reactivar' : 'Desactivar', 'Usuario', u.user, yesNo(active));
   });

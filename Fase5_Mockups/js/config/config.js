@@ -6,10 +6,10 @@
 const GC = root.GC = root.GC || {};
 
 GC.config = {
-  // Muestra las credenciales de prueba y el botón "Restablecer demo". Póngalo en false fuera de una demostración.
+  // Muestra el botón "Restablecer demo". Póngalo en false fuera de una demostración.
   DEMO_MODE: false,
   STORAGE_KEY: 'gc_state_v5',
-  SESSION_KEY: 'gc_session_v2',
+  SESSION_KEY: 'gc_session_v3',
   HOTEL: 'Gran Continental',
   MAX_AMOUNT: 99999999.99,          // límite de las columnas DECIMAL(10,2) del modelo
   MAX_YEARS_AHEAD: 2,

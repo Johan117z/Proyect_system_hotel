@@ -1,7 +1,9 @@
-/* Inicio de sesión y expiración por inactividad (simulada en el navegador). */
+/* Inicio de sesión y expiración por inactividad. Con servidor se ingresa con usuario y clave; sin él
+   (file://, sitio estático) es una demostración en la que se elige el usuario. */
 (function (root) {
 'use strict';
 const GC = root.GC, ui = GC.ui, $ = ui.$;
+const { esc } = GC.util;
 let warned = false, last = Date.now(), busy = false;
 
 const fieldError = (id, msg) => {
@@ -28,7 +30,13 @@ function resetLogin(notice) {
   fieldError('loginUser', ''); fieldError('loginPass', '');
   $('#loginError').hidden = true;
   const n = $('#loginNotice'); n.textContent = notice || ''; n.hidden = !notice;
-  $('#loginUser').focus();
+  if (GC.repo.isServer()) return $('#loginUser').focus();
+  $('#demoList').innerHTML = GC.repo.db.users.filter(u => u.activo !== false).map(u => `<button type="button" class="demo-btn" data-quick="${esc(u.user)}"><span class="dav ${u.role === 'admin' ? 'a' : 'r'}" aria-hidden="true">${esc(u.nombre.charAt(0))}</span><span><b>${GC.ROLES[u.role]}</b><small>${esc(u.nombre)}</small></span></button>`).join('');
+}
+function entered() {
+  setBusy(false); last = Date.now(); warned = false;
+  ui.state.view = 'panel'; ui.showApp({ skeleton: true });
+  ui.toast(`Sesión iniciada como ${GC.ROLES[GC.auth.role()]}`, 'success');
 }
 function submit() {
   if (busy) return;
@@ -38,16 +46,14 @@ function submit() {
   $('#loginError').hidden = true;
   if (!user || !pass) return $(user ? '#loginPass' : '#loginUser').focus();
   setBusy(true);
-  setTimeout(() => {                                   // espera simulada de un servidor
+  setTimeout(() => {                                   // deja pintar el indicador antes de la petición
     try { GC.auth.login(user, pass); } catch (err) {
       setBusy(false);
       if (!(err instanceof GC.RuleError)) throw err;
       const e = $('#loginError'); e.textContent = err.message; e.hidden = false; $('#loginPass').focus(); return;
     }
-    setBusy(false); last = Date.now(); warned = false;
-    ui.state.view = 'panel'; ui.showApp({ skeleton: true });
-    ui.toast(`Sesión iniciada como ${GC.ROLES[GC.auth.role()]}`, 'success');
-  }, 550);
+    entered();
+  }, 50);
 }
 
 const limit = () => GC.repo.db.settings.politicas.minutosInactividad * 60000;
@@ -66,11 +72,14 @@ function tick() {
 
 function initLogin() {
   const demo = $('#demoBox');
-  if (!GC.config.DEMO_MODE) demo.remove();
+  if (GC.repo.isServer()) demo.remove();
   else {
-    $('#demoList').innerHTML = GC.seed.DEMO_USERS.map(u => `<button type="button" class="demo-btn" data-quick="${u.user}"><span class="dav ${u.role === 'admin' ? 'a' : 'r'}" aria-hidden="true">${u.nombre.charAt(0)}</span><span><b>${GC.ROLES[u.role]}</b><small>${u.user} / ${u.pass}</small></span></button>`).join('');
-    demo.addEventListener('click', e => { const b = e.target.closest('[data-quick]'); if (!b) return; const u = GC.seed.DEMO_USERS.find(x => x.user === b.dataset.quick); $('#loginUser').value = u.user; $('#loginPass').value = u.pass; submit(); });
+    $('#loginForm').hidden = true;
+    $('.login-card .lead').textContent = 'Demostración sin servidor: elija con qué usuario entrar. Los datos quedan solo en este navegador.';
+    demo.open = true;
+    demo.addEventListener('click', e => { const b = e.target.closest('[data-quick]'); if (!b) return; GC.auth.start(b.dataset.quick); entered(); });
   }
+  GC.repo.onUnauthorized = message => { GC.auth.session = null; setTimeout(() => { ui.showLogin(); resetLogin(message); }, 0); };
   $('#togglePass').addEventListener('click', () => showPassword($('#loginPass').type === 'password'));
   $('#loginForm').addEventListener('submit', e => { e.preventDefault(); submit(); });
   $('#loginForm').addEventListener('input', e => { if (e.target.id) fieldError(e.target.id, ''); });

@@ -9,13 +9,13 @@ Object.assign(ui.state, { auditQuery: '', auditUser: '', auditAction: '', auditF
 /* ---------- Usuarios ---------- */
 function userForm(id) {
   const u = id ? GC.repo.db.users.find(x => x.id === id) : null;
-  const data = f => ({ nombre: f.nombre.value, user: f.user.value, role: f.role.value, pass: f.pass.value });
+  const data = f => ({ nombre: f.nombre.value, user: f.user.value, role: f.role.value, pass: f.pass ? f.pass.value : '' });
   ui.openModal({
     title: u ? `Editar usuario ${u.user}` : 'Nuevo usuario',
     body: `<div class="form-grid">${field({ label: 'Nombre completo *', control: input('nombre', u && u.nombre, 'maxlength="60"'), span: true })}
       ${field({ label: 'Usuario *', control: input('user', u && u.user, `maxlength="20" autocomplete="off" ${u ? 'readonly' : ''}`) })}
       ${field({ label: 'Rol *', control: select('role', Object.entries(GC.ROLES), u ? u.role : 'recepcion') })}
-      ${field({ label: u ? 'Nueva clave (opcional)' : 'Clave *', control: input('pass', '', 'type="password" autocomplete="new-password" maxlength="60"'), span: true, hint: 'Mínimo 8 caracteres.' })}</div>`,
+      ${GC.repo.isServer() ? field({ label: u ? 'Nueva clave (opcional)' : 'Clave *', control: input('pass', '', 'type="password" autocomplete="new-password" maxlength="60"'), span: true, hint: 'Mínimo 8 caracteres.' }) : ''}</div>`,
     validate: f => A.validateUser(GC.repo.db, data(f), id),
     onSave: f => ui.submit(() => A.saveUser(data(f), id), x => `Usuario ${x.user} ${id ? 'actualizado' : 'creado'}`)
   });
