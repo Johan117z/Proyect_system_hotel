@@ -36,9 +36,9 @@ function masterData(today) {
     ['Luis Fernando', 'Torres', 'CC', '1076543210', 'Colombiana', '3005550103', 'luis.torres'],
     ['María Camila', 'Rojas', 'CC', '1000555004', 'Colombiana', '3005550104', 'maria.rojas'],
     ['Jorge Andrés', 'Castro', 'CC', '1000555005', 'Colombiana', '3005550105', 'jorge.castro'],
-    ['Lucía', 'Fernández', 'Pasaporte', 'DEMO12345', 'Española', '+34600000006', 'lucia.fernandez'],
-    ['Emma', 'Wilson', 'Pasaporte', 'DEMO67890', 'Estadounidense', '+12025550107', 'emma.wilson'],
-    ['Diego', 'Martínez', 'CE', 'DEMO55501', 'Venezolana', '3005550108', 'diego.martinez'],
+    ['Lucía', 'Fernández', 'Pasaporte', 'PAS482913', 'Española', '+34600000006', 'lucia.fernandez'],
+    ['Emma', 'Wilson', 'Pasaporte', 'PAS735026', 'Estadounidense', '+12025550107', 'emma.wilson'],
+    ['Diego', 'Martínez', 'CE', 'CE5550172', 'Venezolana', '3005550108', 'diego.martinez'],
     ['Paula', 'Herrera', 'CC', '1000555009', 'Colombiana', '3005550109', 'paula.herrera']
   ];
   s.guests = GUESTS.map(([nombre, apellido, tipoDoc, documento, nacionalidad, telefono, mail], i) => ({
@@ -61,7 +61,7 @@ function build() {
     const service = (stay, concepto, cantidad, valorUnit) => GC.stays.addService(stay.id, { concepto, cantidad, valorUnit, fecha: GC.clock.today() });
 
     day(-6);
-    const f1 = GC.stays.checkIn(book('102', 2, -6, -3, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' }).id);
+    const f1 = GC.stays.checkIn(book('102', 2, -6, -3, { numHuespedes: 2, acompanantes: 'Acompañante registrado' }).id);
     service(f1, 'Desayuno', 2, 25000);
     day(-4);
     const f2 = GC.stays.checkIn(book('203', 5, -4, -2).id);
@@ -71,7 +71,7 @@ function build() {
     GC.auth.session = { userId: 1 };
     GC.rooms.markReady(R('102'));
     service(f2, 'Transporte al aeropuerto', 1, 60000);
-    GC.billing.voidInvoice(GC.billing.issue(f2.id).id, 'Datos de facturación errados (demostración)');
+    GC.billing.voidInvoice(GC.billing.issue(f2.id).id, 'Datos de facturación errados');
     const noShow = book('204', 8, -3, -1);
     day(-2);
     GC.stays.checkOut(f2.id, { emitir: true, metodo: 'Transferencia' });
@@ -80,7 +80,7 @@ function build() {
     const a = GC.stays.checkIn(book('201', 3, -2, 3).id);
     day(-1);
     service(a, 'Lavandería', 1, 30000);
-    const b = GC.stays.checkIn(book('103', 4, -1, 0, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' }).id);
+    const b = GC.stays.checkIn(book('103', 4, -1, 0, { numHuespedes: 2, acompanantes: 'Acompañante registrado' }).id);
     book('104', 9, -1, 2, { observaciones: 'Llegada pendiente de confirmar.' });   // quedará vencida
     day(0);
     service(b, 'Minibar', 2, 18000);
@@ -89,12 +89,12 @@ function build() {
     GC.billing.pay(b.reservaId, { metodo: 'Efectivo', monto: 150000, fecha: today });
     GC.auth.session = { userId: 1 };
     book('101', 1, 0, 3);
-    book('302', 6, 2, 6, { numHuespedes: 2, acompanantes: 'Acompañante de demostración', anticipo: 200000, metodoAnticipo: 'Transferencia', observaciones: 'Solicita habitación silenciosa.' });
+    book('302', 6, 2, 6, { numHuespedes: 2, acompanantes: 'Acompañante registrado', anticipo: 200000, metodoAnticipo: 'Transferencia', observaciones: 'Solicita habitación silenciosa.' });
     book('303', 7, 5, 8);
     GC.reservations.cancel(book('204', 9, 4, 6).id, 'Cambio de planes del huésped');
     // Reservas futuras en los pisos altos para poblar el calendario (ninguna ingresa ni sale hoy)
     book('105', 1, 4, 6);
-    book('206', 2, 7, 9, { numHuespedes: 2, acompanantes: 'Acompañante de demostración' });
+    book('206', 2, 7, 9, { numHuespedes: 2, acompanantes: 'Acompañante registrado' });
     book('305', 5, 1, 4);
     book('401', 3, 5, 9);
     book('405', 4, 9, 12);

@@ -8,6 +8,7 @@ Aplicación web de demostración en HTML, CSS y JavaScript sin dependencias ni p
 Abra `index.html` con doble clic (`file://`). No requiere servidor ni instalación.
 
 - Los datos se guardan en `localStorage` del navegador (clave `gc_state_v5`); la sesión, en `sessionStorage` (`gc_session_v2`); la preferencia de tema, en `gc_theme`. Los datos guardados por versiones anteriores del prototipo no se migran.
+- Si la página la sirve la API de la Fase 6 en `http://localhost:8080/app`, los datos se guardan en MySQL, como un solo documento JSON en la tabla `app_state`, y no en `localStorage`. Las tablas relacionales no se usan y las reglas se siguen validando en el navegador.
 - Las tipografías web (Fraunces e Inter) se cargan de Google Fonts si hay conexión; sin ella se usan Georgia y la fuente del sistema.
 - `Restablecer demo` (solo administrador, con confirmación) reconstruye los datos de ejemplo (40 habitaciones en 4 pisos, todo ficticio) con fechas relativas a hoy.
 
