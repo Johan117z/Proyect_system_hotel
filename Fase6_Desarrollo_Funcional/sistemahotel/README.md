@@ -40,6 +40,23 @@ src/main/java/com/mateojohan/sistemahotel
 
 `src/main/resources/static/index.html` es el prototipo de la Fase 5 ("Gran Continental") conectado a la API. Ya no usa `localStorage`: cada pantalla lee y escribe con `fetch` sobre los endpoints de abajo.
 
+`index.html` solo tiene la estructura de la página. Los estilos y el código están separados en `static/assets/`:
+
+| Carpeta o archivo | Responsabilidad |
+|---|---|
+| `css/` | `base.css` (variables de diseño), `login.css`, `controls.css`, `layout.css`, `components.css` y `responsive.css` |
+| `js/app.js` | Punto de entrada: navegación, render, inicio y cierre de sesión, eventos globales |
+| `js/api.js` | Única función que llama a la API: agrega el token y desempaca el wrapper |
+| `js/session.js` | Sesión del usuario y permisos por rol (qué botones se muestran) |
+| `js/state.js` | Copia local de los datos de la API y búsquedas sobre ella |
+| `js/utils.js`, `js/icons.js`, `js/constants.js` | Fechas, moneda COP, escape HTML, iconos SVG y etiquetas en español |
+| `js/ui/` | `feedback.js` (avisos y errores) y `modal.js` (ventanas con validación por campo) |
+| `js/features/` | Operaciones por módulo: `rooms`, `guests`, `reservations` y `stays` (estadías y facturas) |
+| `js/views/` | Una vista por pantalla del menú, más `common.js` |
+| `js/actions.js` | Despachador central de botones con verificación de permisos |
+
+Son módulos ES (`<script type="module">`): cada archivo importa solo lo que usa, sin variables globales. `SecurityConfig` deja pasar `/assets/**` sin token porque son archivos estáticos sin datos.
+
 | Pantalla | Endpoints que usa |
 |---|---|
 | Panel general | `GET /api/rooms`, `/api/reservations`, `/api/invoices`, `/api/guests` |
