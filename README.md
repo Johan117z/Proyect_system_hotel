@@ -4,6 +4,20 @@ Sistema de Gestión Hotelera — Análisis y Desarrollo de Software (ficha 32391
 
 **Aprendices:** Mateo Esteban Ramírez Garzón · Johan Andrés Liñán Esquivel
 
+## Versión actual
+
+**La entrega vigente es la aplicación web de la [Fase 5](Fase5_Mockups/), conectada a MySQL** a través de Spring Boot ([cómo ejecutarla](#ejecutar-con-base-de-datos)): se abre en http://localhost:8080/ y tiene interfaz de escritorio, tablet y celular.
+
+También se puede ver sin instalar nada en https://gran-continental-hotel.netlify.app; allí los datos se guardan en el navegador, no en MySQL.
+
+| Documento o componente | Versión vigente | Versiones anteriores (se conservan como historial) |
+| :--- | :--- | :--- |
+| Interfaz web | Fase 5, en `/` y `/app` | Frontend de la Fase 6, en `/index.html` |
+| Requisitos | [`SRS.md`](Fase2_Requerimientos/SRS.md) 2.2 | Los PDF 1.0 y 2.0 de la Fase 2 |
+| Aplicación Java | API REST (`sistemahotel/`) | Aplicación de consola (`Sistema_hotel/`) |
+
+## Fases del proyecto
+
 | Fase | Carpeta | Contenido |
 | :--- | :--- | :--- |
 | 1. Épicas e historias | [`Fase1_Epicas_Historias/`](Fase1_Epicas_Historias/) | 14 historias de usuario con criterios de aceptación (PDF formal y Markdown) |
