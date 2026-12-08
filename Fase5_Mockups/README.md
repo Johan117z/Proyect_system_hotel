@@ -7,20 +7,15 @@ Aplicación web de demostración en HTML, CSS y JavaScript sin dependencias ni p
 
 Abra `index.html` con doble clic (`file://`). No requiere servidor ni instalación.
 
-- Los datos se guardan en `localStorage` del navegador (clave `gc_state_v5`); la sesión, en `sessionStorage` (`gc_session_v2`); la preferencia de tema, en `gc_theme`. Los datos guardados por versiones anteriores del prototipo no se migran.
+- Los datos se guardan en `localStorage` del navegador (clave `gc_state_v5`); la sesión, en `sessionStorage` (`gc_session_v3`); la preferencia de tema, en `gc_theme`. Los datos guardados por versiones anteriores del prototipo no se migran.
 - Si la página la sirve la API de la Fase 6 en `http://localhost:8080/app`, los datos se guardan en MySQL, como un solo documento JSON en la tabla `app_state`, y no en `localStorage`. Las tablas relacionales no se usan y las reglas se siguen validando en el navegador.
 - Las tipografías web (Fraunces e Inter) se cargan de Google Fonts si hay conexión; sin ella se usan Georgia y la fuente del sistema.
 - `Restablecer demo` (solo administrador, con confirmación) reconstruye los datos de ejemplo (40 habitaciones en 4 pisos, todo ficticio) con fechas relativas a hoy.
 
-## Credenciales de demostración
+## Inicio de sesión
 
-| Usuario | Clave | Rol |
-| :--- | :--- | :--- |
-| `admin` | `admin123` | Administrador |
-| `recepcion` | `recep123` | Recepcionista |
-
-Aparecen en el bloque «Modo demostración» del inicio de sesión. Se ocultan con `DEMO_MODE: false` en `js/config/config.js`.
-La autenticación es de demostración: ocurre en el navegador y las claves quedan en texto plano. **No la use con datos reales.**
+- **Servida por la API** (`http://localhost:8080/app`): pide usuario y clave, que valida el servidor. Ver [Seguridad](../README.md#seguridad).
+- **Sin servidor** (doble clic o sitio estático): es una demostración; se elige con qué usuario entrar, sin claves. Los datos son ficticios y quedan en ese navegador, así que ahí los roles solo ilustran la interfaz.
 
 ## Matriz de roles
 
@@ -163,7 +158,7 @@ Para conectar un backend, se reemplaza `js/data/repository.js` y las validacione
 Reglas de negocio, datos de demostración y contraste (requiere Node):
 
 ```powershell
-node --test tests/rules.test.js tests/seed.test.js
+node --test tests/rules.test.js tests/seed.test.js tests/server.test.js
 ```
 
 Contraste de los colores en ambos temas:

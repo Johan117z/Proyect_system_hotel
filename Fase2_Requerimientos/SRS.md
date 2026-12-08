@@ -5,7 +5,7 @@
 | | |
 | :--- | :--- |
 | **Estándar** | IEEE Std 830-1998 |
-| **Versión** | 2.2 (la v2.1 amplió la v2.0 con la API REST; la v2.2 añade el Anexo E con las propuestas del prototipo; la v2.0 reemplazó la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
+| **Versión** | 2.3 (la v2.1 amplió la v2.0 con la API REST; la v2.2 añade el Anexo E con las propuestas del prototipo; la v2.3 registra la autenticación de la API; la v2.0 reemplazó la v1.0 en PDF: `SRS_Sistema_Gestion_Hotelera_Fase2.0.pdf`) |
 | **Aprendices** | Mateo Esteban Ramírez Garzón · Johan Andrés Liñán Esquivel |
 | **Instructor** | Carlos Julio |
 | **Programa** | Análisis y Desarrollo de Software (3239188) — SENA, Centro de la Industria, la Empresa y los Servicios, Neiva |
@@ -125,10 +125,10 @@ Producto con dos variantes: una aplicación de consola (CLI) autocontenida y una
 - **RS-04 [Consola]:** La aplicación de consola solo usa las librerías estándar del JDK, sin frameworks ni dependencias externas. La API REST usa únicamente las dependencias declaradas en RS-07.
 - **RS-05:** El diseño mantiene responsabilidades claras en las clases, sin concentrar la lógica del sistema en una sola clase.
 - **RS-06:** Fechas y valores monetarios usan el formato único definido en 1.3, para evitar ambigüedades en los cálculos de facturación y disponibilidad. En los cuerpos JSON de la API las fechas usan ISO 8601 (`aaaa-mm-dd`) y los montos son numéricos (RS-09 [API]).
-- **RS-07 [API]:** La API REST se construye con Spring Boot 4.2 y Java 25. Las únicas dependencias son: `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `mysql-connector-j` y `spring-boot-devtools` (solo en desarrollo).
+- **RS-07 [API]:** La API REST se construye con Spring Boot 4.2 y Java 25. Las únicas dependencias son: `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-security-oauth2-resource-server` (JWT), `mysql-connector-j` y `spring-boot-devtools` (solo en desarrollo).
 - **RS-08 [API]:** La API usa MySQL 8 y la base de datos `system_hotel_db`. El script SQL de la Fase 4 es la fuente de verdad (`ddl-auto=none`); las credenciales se pasan mediante las variables de entorno `DB_URL`, `DB_USER` y `DB_PASSWORD`.
 - **RS-09 [API]:** Los cuerpos JSON usan fechas en formato ISO 8601 (`aaaa-mm-dd`), montos numéricos y los enumerados definidos en 1.3. Los mensajes que ve el usuario en la interfaz usan dd/mm/aaaa y COP, con zona horaria `America/Bogota`.
-- **RS-10 [API]:** En esta versión la API no tiene autenticación. El login con roles del cliente web es solo una propuesta de la interfaz (ver riesgo R-02).
+- **RS-10 [API]:** La API exige un JWT firmado (HS256), obtenido en `POST /api/auth/login`, y aplica los roles Administrador y Recepcionista. Las claves se guardan como hash BCrypt.
 
 ### 2.5 Supuestos y dependencias
 
@@ -370,7 +370,7 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | ID | Riesgo | Estado en la v2.0 |
 | :--- | :--- | :--- |
 | **R-01** | Pérdida de datos al cerrar la aplicación, porque no hay persistencia (RS-02). | **Abierto en la consola.** **Cerrado en la API:** la persistencia en MySQL 8 ya está conectada (RS-08 [API]). |
-| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola y en la API.** La API no tiene autenticación (RS-10 [API]) y CORS acepta `*` por defecto. El prototipo de la Fase 5 demuestra un control de acceso por roles (Administrador / Recepcionista), pero solo como propuesta: sus credenciales están dentro de la página y no son seguras (ver PP-07). |
+| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola.** **Mitigado en la API:** autenticación con JWT, roles y CORS cerrado por defecto (RS-10 [API]). Queda que las reglas del documento de `/api/state` se validan en el navegador, y que no hay HTTPS ni límite de intentos. |
 | **R-03** | Sin registro de auditoría de quién realiza cada operación. | **Abierto** en la consola, la API y la base de datos, que guardan fechas de creación, emisión y pago, pero no el usuario. El prototipo muestra cómo sería (PP-08), sin valor probatorio porque vive en el navegador. |
 | **R-04** | Concurrencia no soportada: un único usuario por sesión. | **Abierto en la consola.** **Mitigada en la API:** `code_sequences` + `SELECT … FOR UPDATE` y transacción para RN-05 (RNF09 [API]). |
 | **R-05** | Formato de validación de contacto no definido. | **Cerrado:** correo con formato válido (máx. 80 caracteres) y teléfono de 10 dígitos (ver 3.5). |
@@ -485,3 +485,4 @@ Son parámetros editables del prototipo. Ninguno debe leerse como norma vigente.
 | 2.0 | Anexo B corregido (la tabla de la v1.0 tenía filas desalineadas) y Anexo C con el estado de cada riesgo. | Trazabilidad verificable. |
 | 2.1 | Se añade la variante API REST (Spring Boot + MySQL) con sus propios RS-07 a RS-10, RNF08 a RNF10, interfaces 3.3.1 a 3.3.3, columna de endpoints en el Anexo B y riesgos R-01 cerrado/R-06 nuevo en el Anexo C. RNF06 distingue Java 17 (consola) y Java 25 (API). Los 14 RF, las 15 RN y los 28 CA no cambian. | Ampliar el alcance documentado sin romper lo ya aprobado en la v2.0. |
 | 2.2 | Se añade el Anexo E con las propuestas del prototipo de la Fase 5 (PP-01 a PP-09), sus diferencias con las reglas vigentes y los puntos pendientes de validación normativa; se actualizan las notas de R-02 y R-03. Los 14 RF, las 15 RN y los 28 CA no cambian. | Registrar lo que muestra el prototipo sin convertirlo en requisito antes de aprobarlo. |
+| 2.3 | La API REST añade autenticación con JWT y control de acceso por rol: cambian RS-07, RS-10 y el estado de R-02. Los 14 RF, las 15 RN y los 28 CA no cambian. | Cerrar el hallazgo de seguridad de la API. |

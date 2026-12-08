@@ -83,13 +83,13 @@ Detalle en el Anexo E del SRS. Las rutas son relativas a `Fase5_Mockups/`. Nada 
 | PP-04 Cuenta de la estadía | RF-13, RN-09, RN-10, RN-11 | `js/domain/folio.js`, `js/domain/stays.js` | `tests/rules.test.js` |
 | PP-05 Facturación y pagos | RF-14, RN-12 | `js/domain/billing.js`, `js/domain/stays.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
 | PP-06 Indicadores de dinero | — | `js/domain/billing.js`, `js/domain/reports.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
-| PP-07 Roles | Riesgo R-02 | `js/config/permissions.js` | `tests/rules.test.js`, `tests/browser-flows.js` |
+| PP-07 Roles | Riesgo R-02 | `js/config/permissions.js`; en la API, `security/SecurityConfig` | `tests/rules.test.js`, `tests/browser-flows.js`, `tests/server.test.js`, `SecurityTests` |
 | PP-08 Auditoría | Riesgo R-03 | `js/domain/core.js`, `js/domain/admin.js` | `tests/rules.test.js` |
 | PP-09 Interfaz, temas y versión móvil | RNF03 | `css/`, `js/ui/` (móvil en `js/ui/mobile/`) | `tests/contrast.js`, `tests/browser.js`, `tests/mobile.js` |
 
 ## 6. Pendientes conocidos
 
 1. Conectar la consola a la base de datos (riesgo R-01 del SRS; la API ya persiste en MySQL).
-2. Control de acceso real (riesgo R-02); el prototipo solo lo demuestra.
+2. Completar el control de acceso (riesgo R-02): la API ya autentica y aplica roles; faltan las reglas del prototipo en el servidor y la consola.
 3. Registro de auditoría en la API y la base de datos (riesgo R-03).
 4. Decidir qué propuestas del Anexo E se aprueban; las aprobadas exigen actualizar RF, RN, CA, UML, base de datos y código.
