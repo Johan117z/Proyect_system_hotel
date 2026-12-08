@@ -64,6 +64,7 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 | 400 | `VALIDATION_ERROR`, `MALFORMED_REQUEST`, `INVALID_PARAMETER` | DTO inválido, JSON mal formado o fechas incoherentes |
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS` | Falta un token válido, o el usuario o la clave son incorrectos |
 | 403 | `FORBIDDEN` | El rol no tiene permiso |
+| 429 | `TOO_MANY_REQUESTS` | Más de 5 inicios de sesión fallidos en un minuto |
 | 404 | `RESOURCE_NOT_FOUND` | La habitación, el huésped, la reserva o la factura no existe |
 | 409 | `BUSINESS_RULE_VIOLATION` | Se viola una regla de negocio; `error.details.rule` indica cuál (RN-xx) |
 | 409 | `DATA_INTEGRITY_VIOLATION` | La BD rechazó la operación (UNIQUE, CHECK o trigger) |
