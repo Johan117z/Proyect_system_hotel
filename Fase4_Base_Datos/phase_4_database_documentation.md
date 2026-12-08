@@ -9,8 +9,8 @@ Version 2.1 covers the 14 user stories of Phase 1 and the SRS v2.0 (RF-01 to RF-
 ## 🛠️ Execution Environment
 
 - **Database Engine:** MySQL 8.0.16+ (required for `CHECK` constraints)
-- **Container Environment:** Docker Desktop (`mysql-container`)
-- **Port Mapping:** `3306:3306`
+- **Container Environment:** Docker Desktop, `docker/docker-compose.yml` (container `hotel-mysql`)
+- **Port Mapping:** `3309:3306`, bound to `127.0.0.1` (name and host port come from `MYSQL_CONTAINER_NAME` and `MYSQL_HOST_PORT` in the root `.env`)
 - **Database Client Tool:** MySQL Workbench
 
 ## 📐 Relational Schema & Data Dictionary
@@ -154,12 +154,16 @@ The history rows are inserted in the real order of the flow (stay `ACTIVE` → s
 
 ### 1. Launch Container
 
+From the project root, after copying `.env.example` to `.env` and setting its values:
+
 ```bash
-docker start mysql-container
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 ```
 
 ### 2. Run the script
 
+The script runs on its own the first time the container is created. To load it again (**this drops `system_hotel_db` and all its data**), then restart the backend:
+
 ```bash
-docker exec -i mysql-container mysql -uroot -p < script_hotel_db.sql
+docker exec hotel-mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot < /docker-entrypoint-initdb.d/01_script_hotel_db.sql'
 ```
