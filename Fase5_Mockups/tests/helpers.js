@@ -23,15 +23,15 @@ function setup(today = TODAY) {
   GC.clock.fixed = today;
   const { addDays } = GC.util;
   const s = GC.repo.emptyState();
-  s.users = [{ id: 1, user: 'admin', pass: 'admin123', nombre: 'Admin', role: 'admin', activo: true },
-    { id: 2, user: 'recepcion', pass: 'recep123', nombre: 'Recepción', role: 'recepcion', activo: true }];
+  s.users = [{ id: 1, user: 'admin', nombre: 'Admin', role: 'admin', activo: true },
+    { id: 2, user: 'recepcion', nombre: 'Recepción', role: 'recepcion', activo: true }];
   const room = (id, numero, tipo, capacidad, tarifa, cargoExtra) => ({ id, numero, piso: Number(numero[0]), tipo, capacidad, tarifa, cargoExtra, cargoExtraConcepto: cargoExtra ? 'Cargo extra de Suite' : '', estado: 'Disponible', mantenimiento: null, activo: true });
   s.rooms = [room(1, '101', 'Sencilla', 1, 120000, 0), room(2, '102', 'Doble', 2, 200000, 0), room(3, '201', 'Suite', 4, 350000, 50000), room(4, '202', 'Sencilla', 1, 120000, 0)];
   const guest = (id, documento) => ({ id, nombre: `Huésped${id}`, apellido: 'Prueba', tipoDoc: 'CC', documento, nacionalidad: 'Colombiana', telefono: '3000000000', email: `h${id}@example.com`, extranjero: false, consentimiento: { fecha: today }, activo: true });
   s.guests = [guest(1, '1000000001'), guest(2, '1000000002'), guest(3, '1000000003')];
   s.seq = { room: 4, guest: 3, user: 2 };
   GC.repo.reset(s);
-  const as = u => GC.auth.login(u, u === 'admin' ? 'admin123' : 'recep123');
+  const as = u => GC.auth.start(u);
   as('admin');
   const book = (habitacionId, huespedId, desde, hasta, extra) => GC.reservations.save(Object.assign({ habitacionId, huespedId, entrada: addDays(today, desde), salida: addDays(today, hasta), numHuespedes: 1 }, extra));
   // Crea una estadía que empezó hace varios días, moviendo el reloj

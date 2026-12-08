@@ -22,7 +22,7 @@ test('seed: composición de los datos de demostración', () => {
   GC.reservations.STATES.forEach(e => assert.ok(db.reservations.some(r => r.estado === e), `falta ${e}`));
   assert.equal(db.stays.filter(s => s.estado === 'Activa').length, 2);
   assert.equal(db.stays.filter(s => s.estado === 'Finalizada').length, 2);
-  GC.auth.login('admin', 'admin123');
+  GC.auth.start('admin');
   const estados = db.invoices.map(i => GC.billing.status(GC.repo.db, i).estado).sort();
   assert.deepEqual(estados.join(), 'Anulada,Pagada,Pagada,Pagada parcial');
 });

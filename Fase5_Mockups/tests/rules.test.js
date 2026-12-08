@@ -270,7 +270,7 @@ test('matriz de permisos: lo que es solo de administrador se rechaza para recepc
   const t = setup();
   t.as('recepcion');
   const denied = fn => rejects(assert, fn, /Acceso denegado/);
-  denied(() => t.GC.admin.saveUser({ nombre: 'Otro', user: 'otro', role: 'admin', pass: 'claveclave' }));
+  denied(() => t.GC.admin.saveUser({ nombre: 'Otro', user: 'otro', role: 'admin' }));
   denied(() => t.GC.admin.setUserActive(1, false));
   denied(() => t.GC.admin.saveType({ nombre: 'Nuevo', capacidad: 1, tarifa: 1 }));
   denied(() => t.GC.admin.removeType('Doble'));
@@ -288,9 +288,8 @@ test('usuarios: no se puede desactivar el propio ni dejar sin administradores', 
   const t = setup();
   rejects(assert, () => t.GC.admin.setUserActive(1, false), /propio/);
   rejects(assert, () => t.GC.admin.saveUser({ nombre: 'Admin', role: 'recepcion' }, 1), /propio rol/);
-  rejects(assert, () => t.GC.admin.saveUser({ nombre: 'Corta', user: 'corta', role: 'admin', pass: '123' }), /8 caracteres/);
   t.GC.admin.setUserActive(2, false);
-  rejects(assert, () => t.as('recepcion'), /incorrectos/);
+  rejects(assert, () => t.as('recepcion'), /no está disponible/);
 });
 
 test('reportes: ocupación e ingresos del rango y CSV sin fórmulas', () => {
@@ -448,15 +447,11 @@ test('reservas: el solape del mismo huésped avisa y se permite solo con confirm
   t.book(4, 1, 4, 5);   // el día de salida no es solape
 });
 
-test('auditoría: valor anterior y nuevo, accesos denegados, inicios fallidos y filtros', () => {
+test('auditoría: valor anterior y nuevo, accesos denegados y filtros', () => {
   const t = setup();
   t.GC.rooms.save({ tipo: 'Doble', capacidad: 2, tarifa: 250000, propio: { tarifa: true } }, 2);
   const edit = t.GC.admin.auditLog({ accion: 'Editar' })[0];
   assert.equal(edit.cambios.map(c => `${c.campo}: ${c.antes} → ${c.despues}`).join(), 'Tarifa por noche: $ 200.000 COP → $ 250.000 COP');
-  rejects(assert, () => t.GC.auth.login('admin', 'mala-clave'));
-  const failed = t.GC.admin.auditLog({ accion: 'Inicio de sesión fallido' });
-  assert.equal(failed.length, 1);
-  assert.ok(!JSON.stringify(failed).includes('mala-clave'));
   t.as('recepcion');
   rejects(assert, () => t.GC.rooms.remove(4));
   t.as('admin');
