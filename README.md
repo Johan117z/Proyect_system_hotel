@@ -23,3 +23,71 @@ El prototipo de la Fase 5 va más allá de esa base: propone cambios que **todav
 Haga doble clic en `Fase5_Mockups/index.html`. No requiere instalación. Usuarios de demostración (datos ficticios): `admin` / `admin123` y `recepcion` / `recep123`.
 
 Para abrirlo desde un teléfono en la misma red, vea [Probar en un celular](Fase5_Mockups/README.md#probar-en-un-celular).
+
+Abierto así, los datos se guardan en el navegador. Para guardarlos en MySQL siga las tres secciones siguientes.
+
+## Variables de entorno
+
+Requisitos: Docker Desktop y JDK 25. Todos los comandos parten de la raíz del proyecto.
+
+Copie la plantilla y edite el archivo nuevo:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+El `.env` de la raíz es el único archivo de configuración: lo leen el backend y Docker Compose. Está en `.gitignore`; **no lo suba a Git** ni publique la carpeta del proyecto en un hosting, porque lo incluye.
+
+| Variable | La usa | Para qué | Si falta |
+| :--- | :--- | :--- | :--- |
+| `MYSQL_CONTAINER_NAME` | Compose | Nombre del contenedor (`hotel-mysql`) | Compose no arranca |
+| `MYSQL_HOST_PORT` | Compose | Puerto de MySQL en este equipo (`3309`) | Compose no arranca |
+| `MYSQL_ROOT_PASSWORD` | Compose | Clave de `root` del contenedor nuevo | Compose no arranca |
+| `DB_URL` | Backend | Dirección JDBC de la base de datos | El backend no arranca |
+| `DB_USER` | Backend | Usuario de la base de datos | El backend no arranca |
+| `DB_PASSWORD` | Backend | Clave de ese usuario (puede ir vacía si la base no tiene) | El backend no arranca |
+| `SERVER_ADDRESS` | Backend | Interfaz donde escucha | `127.0.0.1` |
+| `SERVER_PORT` | Backend | Puerto de la aplicación | `8080` |
+| `CORS_ORIGINS` | Backend | Otros orígenes autorizados a llamar a la API | `http://localhost:8080` |
+
+En la plantilla, `DB_URL` y `DB_PASSWORD` apuntan al contenedor del Compose. Para usar otra base, cambie su puerto, usuario y clave en esas dos líneas y en `DB_USER`. Escriba los valores sin comillas y evite `$`, `\` y `#` en las claves.
+
+## Ejecutar con base de datos
+
+**1. Base de datos** (desde la raíz):
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.yml up -d
+```
+
+La primera vez carga [`script_hotel_db.sql`](Fase4_Base_Datos/script_hotel_db.sql). Para apagarla sin perder datos, use el mismo comando con `stop` en lugar de `up -d`.
+
+**2. Backend:**
+
+```powershell
+cd Fase6_Desarrollo_Funcional/sistemahotel
+```
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+En Linux o macOS el segundo comando es `./mvnw spring-boot:run`. Lee `../../.env`, por eso debe ejecutarse desde esa carpeta.
+
+**3. Frontend:** lo sirve el mismo backend; no se instala ni se ejecuta aparte.
+
+| Dirección | Interfaz | Dónde guarda |
+| :--- | :--- | :--- |
+| http://localhost:8080/app | Prototipo final (Fase 5) | Un documento JSON en la tabla `app_state` |
+| http://localhost:8080/ | Frontend de la API (Fase 6) | Las tablas relacionales |
+
+Los datos de ambas son independientes.
+
+**Por qué el frontend no necesita variables:** son páginas HTML y JavaScript sin paso de compilación y las sirve el mismo servidor que la API, así que usan rutas relativas (`/api/...`). Nada del `.env` llega al navegador.
+
+## Limitaciones conocidas
+
+- **La API no exige autenticación** (riesgo R-02 del SRS). El inicio de sesión y los roles se aplican solo en la interfaz. Por eso escucha por defecto en `127.0.0.1`; no la abra a la red ni a internet.
+- **`/api/state` entrega y permite reemplazar todo el estado del prototipo**, incluidos sus usuarios y claves, a quien pueda llamar a la API. No valida las reglas de negocio, que siguen en el navegador.
+- **Las claves de inicio de sesión están escritas en el código** (`Fase5_Mockups/js/data/seed.js` y `Fase6_Desarrollo_Funcional/sistemahotel/src/main/resources/static/index.html`) y son visibles para cualquiera. Son datos de demostración: no las reutilice.
+- Volver a cargar el script SQL borra la base, incluida `app_state`. Reinicie el backend después.
