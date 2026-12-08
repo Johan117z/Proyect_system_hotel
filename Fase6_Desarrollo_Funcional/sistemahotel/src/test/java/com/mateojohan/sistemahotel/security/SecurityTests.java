@@ -17,6 +17,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +61,16 @@ class SecurityTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    LoginRateLimiter limiter;
+
     private final String password = UUID.randomUUID().toString();
+
+    /** Los fallos de una prueba no deben frenar a la siguiente. */
+    @BeforeEach
+    void resetLimiter() {
+        limiter.clear();
+    }
 
     @BeforeAll
     void createUsers() {
@@ -96,6 +106,27 @@ class SecurityTests {
         assertThat(wrong.getStatus()).isEqualTo(401);
         assertThat(unknown.getStatus()).isEqualTo(401);
         assertThat(error(wrong)).isEqualTo(error(unknown)).contains("Usuario o clave incorrectos");
+    }
+
+    @Test
+    void theSixthFailedAttemptInAMinuteGets429() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertThat(login(ADMIN, "clave-incorrecta").getStatus()).isEqualTo(401);
+        }
+        MockHttpServletResponse blocked = login(ADMIN, "clave-incorrecta");
+
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(Integer.parseInt(blocked.getHeader("Retry-After"))).isBetween(1, 60);
+        assertThat(blocked.getContentAsString()).contains("\"TOO_MANY_REQUESTS\"");
+        // Ya frenado, ni la clave correcta pasa: probar claves deja de dar información
+        assertThat(login(ADMIN, password).getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void successfulLoginsDoNotCountTowardsTheLimit() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            assertThat(login(ADMIN, password).getStatus()).isEqualTo(200);
+        }
     }
 
     /* ---------- 401 ---------- */

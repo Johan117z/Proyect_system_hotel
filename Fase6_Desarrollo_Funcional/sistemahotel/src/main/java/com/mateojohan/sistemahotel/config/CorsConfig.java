@@ -27,7 +27,7 @@ public class CorsConfig {
         cors.setAllowedOrigins(allowed);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-State-Version"));
-        cors.setExposedHeaders(List.of("X-State-Version"));
+        cors.setExposedHeaders(List.of("X-State-Version", "Retry-After"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return source;

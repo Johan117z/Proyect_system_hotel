@@ -5,6 +5,7 @@ import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mateojohan.sistemahotel.dto.ApiResponse;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -49,21 +51,37 @@ public class AuthController {
     private final UserAccounts accounts;
     private final JwtEncoder encoder;
     private final JwtConfig.JwtSettings settings;
+    private final LoginRateLimiter limiter;
 
-    public AuthController(UserAccounts accounts, JwtEncoder encoder, JwtConfig.JwtSettings settings) {
+    public AuthController(UserAccounts accounts, JwtEncoder encoder, JwtConfig.JwtSettings settings,
+                          LoginRateLimiter limiter) {
+        this.limiter = limiter;
         this.accounts = accounts;
         this.encoder = encoder;
         this.settings = settings;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request,
+                                                            HttpServletRequest http) {
+        // La IP de la conexión: la cabecera X-Forwarded-For la puede inventar quien llama
+        String ip = http.getRemoteAddr();
+        String username = UserAccounts.normalize(request.username());
+        long wait = limiter.tryAcquire(ip, username);
+        if (wait > 0) {
+            log.warn("Inicio de sesión frenado por demasiados intentos");
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(wait))
+                    .body(ApiResponse.error("TOO_MANY_REQUESTS",
+                            "Demasiados intentos. Espere " + wait + " segundos y vuelva a intentarlo.", null));
+        }
         var account = accounts.authenticate(request.username(), request.password());
         if (account.isEmpty()) {
             log.warn("Inicio de sesión fallido");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("INVALID_CREDENTIALS", INVALID, null));
         }
+        limiter.succeeded(ip, username);
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(account.get().username())

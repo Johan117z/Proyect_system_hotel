@@ -370,7 +370,7 @@ La relación de cada requisito con las clases Java y las tablas de la base de da
 | ID | Riesgo | Estado en la v2.0 |
 | :--- | :--- | :--- |
 | **R-01** | Pérdida de datos al cerrar la aplicación, porque no hay persistencia (RS-02). | **Abierto en la consola.** **Cerrado en la API:** la persistencia en MySQL 8 ya está conectada (RS-08 [API]). |
-| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola.** **Mitigado en la API:** autenticación con JWT, roles y CORS cerrado por defecto (RS-10 [API]). Queda que las reglas del documento de `/api/state` se validan en el navegador, y que no hay HTTPS ni límite de intentos. |
+| **R-02** | Sin control de acceso: cualquier persona que ejecute el programa actúa como recepcionista. | **Abierto en la consola.** **Mitigado en la API:** autenticación con JWT, roles y CORS cerrado por defecto (RS-10 [API]). Queda que las reglas del documento de `/api/state` se validan en el navegador, y que no hay HTTPS. El login admite 5 intentos fallidos por minuto. |
 | **R-03** | Sin registro de auditoría de quién realiza cada operación. | **Abierto** en la consola, la API y la base de datos, que guardan fechas de creación, emisión y pago, pero no el usuario. El prototipo muestra cómo sería (PP-08), sin valor probatorio porque vive en el navegador. |
 | **R-04** | Concurrencia no soportada: un único usuario por sesión. | **Abierto en la consola.** **Mitigada en la API:** `code_sequences` + `SELECT … FOR UPDATE` y transacción para RN-05 (RNF09 [API]). |
 | **R-05** | Formato de validación de contacto no definido. | **Cerrado:** correo con formato válido (máx. 80 caracteres) y teléfono de 10 dígitos (ver 3.5). |

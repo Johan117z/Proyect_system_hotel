@@ -126,6 +126,10 @@ Las claves se guardan solo como hash BCrypt en la tabla `app_users`, y ninguna r
 | Administrar usuarios (`/api/users`) | Sí | No |
 | Cambiar configuración y catálogo de habitaciones del prototipo (`/api/state`) | Sí | No |
 
+**Límite de intentos**
+
+Después de 5 inicios de sesión fallidos en un minuto, desde la misma dirección IP o con el mismo usuario, el login responde `429 Too Many Requests` con la cabecera `Retry-After` (segundos que hay que esperar), incluso si la clave es correcta. Los ingresos correctos no cuentan. Es un freno temporal, no un bloqueo permanente: así nadie puede dejar una cuenta inservible. Está dentro de lo que pide [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b/authenticators) (limitar los intentos fallidos por cuenta).
+
 **Usuarios iniciales y cómo cambiarlos**
 
 La primera vez que arranca, si `app_users` está vacía, el backend crea `admin` (Administrador) y `recepcion` (Recepcionista) con las claves de `ADMIN_PASSWORD` y `RECEPCION_PASSWORD` del `.env`. Después esas variables ya no se leen: cambiarlas no cambia las claves.
@@ -146,7 +150,7 @@ Si PowerShell no encuentra `openssl`, ejecútelo en Git Bash.
 
 - **Las reglas de negocio del prototipo (Fase 5) siguen en el navegador.** `/api/state` exige sesión y a recepción le impide cambiar la configuración y el catálogo de habitaciones, pero con su token podría alterar llamando a la API el resto del documento, incluidas facturas y auditoría.
 - **La API no usa HTTPS.** Por eso escucha por defecto en `127.0.0.1`; para abrirla a la red, póngala detrás de un túnel o proxy con HTTPS.
-- **No hay límite de intentos de inicio de sesión** ni bloqueo de cuentas.
+- **El límite de intentos vive en la memoria del backend:** se reinicia al reiniciarlo. Detrás de un túnel o proxy todos los visitantes comparten IP, y por tanto el mismo cupo.
 - Cerrar sesión borra el token del navegador, pero el servidor no lo revoca: sigue valiendo hasta que vence.
 - Las claves de demostración de versiones anteriores siguen visibles en el historial de Git. No las reutilice.
 - Volver a cargar el script SQL borra la base, incluidas `app_state` y `app_users`. Reinicie el backend después.
