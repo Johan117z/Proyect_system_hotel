@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,6 +27,7 @@ import com.mateojohan.sistemahotel.dto.RoomTypeChangeDTO;
 import com.mateojohan.sistemahotel.enums.RoomStatus;
 import com.mateojohan.sistemahotel.services.RoomService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /** Épica 1: Habitaciones (HU-01 a HU-04) y disponibilidad (HU-11). */
@@ -80,10 +82,14 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.ok(roomService.changeType(roomNumber, request)));
     }
 
-    /** Cambio manual AVAILABLE <-> MAINTENANCE */
+    /** Cambio manual AVAILABLE <-> MAINTENANCE. Recepción solo puede dejarla disponible (tras la limpieza). */
     @PatchMapping("/{roomNumber}/status")
     public ResponseEntity<ApiResponse<RoomResponseDTO>> changeStatus(@PathVariable Integer roomNumber,
-                                                                    @Valid @RequestBody RoomStatusDTO request) {
+                                                                    @Valid @RequestBody RoomStatusDTO request,
+                                                                    HttpServletRequest http) {
+        if (!http.isUserInRole("admin") && request.status() != RoomStatus.AVAILABLE) {
+            throw new AccessDeniedException("Solo el administrador puede poner una habitación en mantenimiento.");
+        }
         return ResponseEntity.ok(ApiResponse.ok(roomService.changeStatus(roomNumber, request)));
     }
 

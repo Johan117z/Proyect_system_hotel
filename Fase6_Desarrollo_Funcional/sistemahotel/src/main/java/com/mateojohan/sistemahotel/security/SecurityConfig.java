@@ -36,7 +36,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        // Solo admin: usuarios, catálogo de habitaciones y bajas de huéspedes
+                        .requestMatchers("/api/users/**").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/rooms").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/rooms/**").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.PATCH, "/api/rooms/*/rate").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/rooms/**", "/api/guests/**").hasRole(UserAccounts.ADMIN)
+                        // El resto, ambos roles. El cambio de estado de habitación tiene además su regla en RoomController
+                        .requestMatchers("/api/**").hasAnyRole(UserAccounts.ADMIN, UserAccounts.RECEPTION)
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
                         .anyRequest().authenticated())
