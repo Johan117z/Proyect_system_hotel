@@ -113,7 +113,7 @@ const FLOWS = [
     await page.size(360, 640); await page.fresh();
     const d = driver(page, p);
     d.check(await d.get(`document.querySelector('#loginSubmit').getBoundingClientRect().bottom <= 640 && document.documentElement.scrollHeight <= 641`), 'el formulario no cabe sin desplazar');
-    d.check(await d.get(`!document.querySelector('#demoBox').open`), 'el modo demostración debe estar plegado');
+    d.check(await d.get(`!document.querySelector('#demoBox')`), 'el modo demostración debe estar oculto');
     d.check(await d.get(`(() => { const e = document.querySelector('#togglePass').getBoundingClientRect(), i = document.querySelector('#loginPass').getBoundingClientRect(); return e.right <= i.right + 1 && e.left >= i.left; })()`), 'el ojo debe ir dentro del campo');
   }],
   ['login → check-in → servicio → cuenta → check-out con pago dividido → factura', async (page, p) => {
@@ -205,7 +205,7 @@ const FLOWS = [
     d.check(await d.get(`!document.querySelector('[data-go="usuarios"]') && !!document.querySelector('[data-go="reportes"]')`), 'Más no respeta el rol de recepción');
     await d.get('history.back()'); await sleep(300);
     d.check(await d.get(`!document.querySelector('.modal') && document.activeElement.dataset.tab === 'mas'`), '«atrás» debe cerrar la hoja y devolver el foco');
-    await d.tap('#userBtn'); d.check(await d.get(`!!document.querySelector('#sheetLogout') && !document.querySelector('.modal [data-act="demo.reset"]')`), 'la recepción no restablece la demo');
+    await d.tap('#userBtn'); d.check(await d.get(`!!document.querySelector('#sheetLogout') && !document.querySelector('.modal [data-act="demo.reset"]')`), 'no debe verse «Restablecer demo»');
     await d.tap('.modal header .icon-btn', 'cerrar'); await sleep(200);
     d.check(await d.get(`!history.state`), 'cerrar desde la interfaz debe retirar la entrada del historial');
     await d.tap('#view .kpi .help', 'definición'); d.check(await d.get(`!!document.querySelector('#tooltip')`), 'la «i» debe abrir la definición al tocar');
@@ -216,8 +216,8 @@ const FLOWS = [
     await d.get('history.back()'); await sleep(300); d.check(await d.get(`!document.querySelector('.modal')`), '«atrás» tras encadenar hojas');
     await page.fresh('admin');
     await d.tap('[data-tab="mas"]'); d.check(await d.get(`['usuarios', 'configuracion', 'auditoria'].every(k => document.querySelector('[data-go="' + k + '"]'))`), 'Más del administrador incompleta');
-    await d.tap('.modal header .icon-btn'); await d.tap('#userBtn'); await d.tap('.modal [data-act="demo.reset"]', 'Restablecer demo');
-    d.check(await d.get(`/Se perderán todos los cambios/.test((document.querySelector('.modal') || {}).innerText || '')`), 'restablecer debe pedir confirmación');
+    await d.tap('.modal header .icon-btn'); await d.tap('#userBtn');
+    d.check(await d.get(`!!document.querySelector('#sheetLogout') && !document.querySelector('.modal [data-act="demo.reset"]')`), 'sin modo demostración el administrador no ve «Restablecer demo»');
   }],
   ['tema: la bombilla funciona en el teléfono', async (page, p) => {
     await page.size(390, 844); await page.media({ 'prefers-color-scheme': 'light' }); await page.fresh();
