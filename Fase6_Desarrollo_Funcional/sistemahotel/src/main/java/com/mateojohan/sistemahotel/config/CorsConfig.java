@@ -1,28 +1,35 @@
 package com.mateojohan.sistemahotel.config;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * CORS: permite que clientes servidos desde otro origen consuman la API. El frontend incluido en /static no lo necesita porque se sirve desde el mismo origen.
- * Los orígenes se configuran con app.cors.allowed-origins (variable de entorno CORS_ORIGINS).
+ * CORS cerrado por defecto: solo los orígenes escritos en CORS_ORIGINS, sin comodines. Las páginas que
+ * sirve esta misma aplicación no lo necesitan porque comparten origen con la API.
  */
 @Configuration
-public class CorsConfig implements WebMvcConfigurer {
+public class CorsConfig {
 
-    private final String[] allowedOrigins;
-
-    public CorsConfig(@Value("${app.cors.allowed-origins}") String[] allowedOrigins) {
-        this.allowedOrigins = allowedOrigins;
-    }
-
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**")
-                .allowedOriginPatterns(allowedOrigins)
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .allowedHeaders("*");
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origins}") String origins) {
+        List<String> allowed = java.util.Arrays.stream(origins.split(",")).map(String::trim)
+                .filter(origin -> !origin.isEmpty()).toList();
+        if (allowed.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalStateException("CORS_ORIGINS no admite \"*\": escriba cada origen completo.");
+        }
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowed);
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-State-Version"));
+        cors.setExposedHeaders(List.of("X-State-Version"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
     }
 }
