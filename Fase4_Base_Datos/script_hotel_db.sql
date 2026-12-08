@@ -3,6 +3,9 @@
 -- Alineado con: HU-01..HU-14 (Fase 1), SRS v2.0 (RF-01..RF-14, RN-01..RN-15),
 -- diagrama de clases y código Java (Fase 6).
 -- =====================================================================
+-- El archivo es UTF-8: sin esto, al cargarlo desde Docker las tildes quedan mal guardadas
+SET NAMES utf8mb4;
+
 DROP DATABASE IF EXISTS system_hotel_db;
 CREATE DATABASE system_hotel_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE system_hotel_db;
