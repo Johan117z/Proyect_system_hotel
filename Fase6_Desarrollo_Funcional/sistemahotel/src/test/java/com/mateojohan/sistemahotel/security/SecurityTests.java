@@ -38,7 +38,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Pruebas de seguridad contra la aplicación completa (necesitan MySQL, como el resto). Crean dos usuarios
+ * Pruebas de seguridad contra la aplicación completa (necesitan MySQL, como el resto). Crean usuarios
  * temporales y los borran al final; no modifican datos del hotel.
  */
 @SpringBootTest(properties = "app.cors.allowed-origins=http://permitido.example")
@@ -71,7 +71,7 @@ class SecurityTests {
 
     @AfterAll
     void removeUsers() {
-        List.of(ADMIN, RECEPTION, "prueba.nuevo").forEach(accounts::delete);
+        List.of(ADMIN, RECEPTION, "prueba.nuevo", "prueba.cambio").forEach(accounts::delete);
     }
 
     /* ---------- Login ---------- */
@@ -177,6 +177,25 @@ class SecurityTests {
                 .isEqualTo(409);
         assertThat(send(HttpMethod.PUT, "/api/users/" + id, token,
                 "{\"nombre\":\"Prueba\",\"role\":\"recepcion\"}").getStatus()).isEqualTo(409);
+    }
+
+    @Test
+    void adminChangesAPasswordAndDeactivatesAUser() throws Exception {
+        String token = token(ADMIN);
+        var user = accounts.insert("prueba.cambio", "Cambio", UserAccounts.RECEPTION, password);
+        try {
+            String newPassword = UUID.randomUUID().toString();
+            assertThat(send(HttpMethod.PUT, "/api/users/" + user.id(), token,
+                    "{\"nombre\":\"Cambio\",\"role\":\"recepcion\",\"password\":\"" + newPassword + "\"}")
+                    .getStatus()).isEqualTo(200);
+            assertThat(login("prueba.cambio", password).getStatus()).isEqualTo(401);
+            assertThat(login("prueba.cambio", newPassword).getStatus()).isEqualTo(200);
+            assertThat(send(HttpMethod.PATCH, "/api/users/" + user.id() + "/active", token, "{\"activo\":false}")
+                    .getStatus()).isEqualTo(200);
+            assertThat(login("prueba.cambio", newPassword).getStatus()).isEqualTo(401);
+        } finally {
+            accounts.delete("prueba.cambio");
+        }
     }
 
     /* ---------- Claves y hashes ---------- */
