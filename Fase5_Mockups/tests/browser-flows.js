@@ -87,6 +87,7 @@ const ux = {
   async run(page) {
     await page.size(1280, 800); await page.fresh();
     const a = await inPage(page, `
+      $('#loginForm').hidden = false;   // el formulario solo aparece con servidor
       const u = $('#loginUser').getBoundingClientRect(), k = $('#loginPass').getBoundingClientRect(), eye = $('#togglePass').getBoundingClientRect();
       check(Math.abs(u.width - k.width) < 1, 'la clave debe tener el ancho de usuario: ' + u.width + ' / ' + k.width);
       check(eye.right <= k.right + 1 && eye.left >= k.left, 'el ojo debe estar dentro del campo');
@@ -156,7 +157,7 @@ const theme = {
     await page.key('Enter', 'Enter', 13); await new Promise(r => setTimeout(r, 700));
     a.push(...await inPage(page, `
       check(document.documentElement.dataset.theme === 'dark', 'no funciona con teclado');
-      GC.auth.login('admin', 'admin123'); GC.ui.showApp(); await wait(100);
+      GC.auth.start('admin'); GC.ui.showApp(); await wait(100);
       const t = $('.topbar .theme-toggle'); check(t.getAttribute('aria-pressed') === 'true' && !!t.querySelector('svg.bulb .chain'), 'bombilla en la barra superior');
       GC.ui.go('facturacion'); check(getComputedStyle(document.documentElement).colorScheme === 'dark', 'color-scheme oscuro');
       const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k) { if (k === 'gc_theme') throw new Error('bloqueado'); return set.apply(this, arguments); };

@@ -1,0 +1,64 @@
+package com.mateojohan.sistemahotel.security;
+
+import java.util.List;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.SecurityFilterChain;
+
+import jakarta.servlet.DispatcherType;
+
+/**
+ * API sin sesión: cada petición a /api/** (salvo el login) debe traer un JWT válido en
+ * "Authorization: Bearer". CSRF no aplica porque no hay cookies. Las páginas (HTML, CSS y JS) son
+ * públicas para poder mostrar la pantalla de ingreso; los datos solo salen por la API.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UserAccounts accounts, JsonSecurityErrors errors)
+            throws Exception {
+        http
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(Customizer.withDefaults())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        // Solo admin: usuarios, catálogo de habitaciones y bajas de huéspedes
+                        .requestMatchers("/api/users/**").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/rooms").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/rooms/**").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.PATCH, "/api/rooms/*/rate").hasRole(UserAccounts.ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/rooms/**", "/api/guests/**").hasRole(UserAccounts.ADMIN)
+                        // El resto, ambos roles. El cambio de estado de habitación tiene además su regla en RoomController
+                        .requestMatchers("/api/**").hasAnyRole(UserAccounts.ADMIN, UserAccounts.RECEPTION)
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(server -> server
+                        .authenticationEntryPoint(errors)
+                        .accessDeniedHandler(errors)
+                        // El rol y el estado se leen de la base: desactivar un usuario o cambiar su rol aplica ya
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
+                            var account = accounts.findByUsername(token.getSubject())
+                                    .filter(UserAccounts.Account::active)
+                                    .orElseThrow(() -> new InvalidBearerTokenException("Usuario inactivo"));
+                            return new JwtAuthenticationToken(token,
+                                    List.of(new SimpleGrantedAuthority("ROLE_" + account.role())), account.username());
+                        })))
+                .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors));
+        return http.build();
+    }
+}

@@ -4,7 +4,7 @@
    desbordes horizontales, texto cortado, controles de menos de 40 px y controles sin nombre. */
 window.uiCheck = async function () {
   const $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms));
-  if (!GC.auth.user()) { GC.auth.login('admin', 'admin123'); GC.ui.showApp(); }
+  if (!GC.auth.user()) { GC.auth.start('admin'); GC.ui.showApp(); }
   const problems = [];
   const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.sr-only,.sidebar:not(.nav-open .sidebar) .sr-only');
   const inScroller = e => !!e.closest('.cal-wrap');

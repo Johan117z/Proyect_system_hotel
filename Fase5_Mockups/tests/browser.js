@@ -63,7 +63,7 @@ async function launch() {
     // Datos de demostración recién construidos y sesión iniciada
     async fresh(user) {
       await this.eval('localStorage.clear(); sessionStorage.clear()'); await this.load();
-      if (user) await this.eval(`GC.auth.login('${user}', '${user === 'admin' ? 'admin123' : 'recep123'}'); GC.ui.showApp()`);
+      if (user) await this.eval(`GC.auth.start('${user}'); GC.ui.showApp()`);
       await sleep(100);
     },
     async close() { try { await send('Browser.close'); } catch (e) { proc.kill(); } await sleep(500); }

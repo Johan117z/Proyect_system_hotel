@@ -26,12 +26,20 @@ const auth = {
     if (this.user()) GC.repo.transaction(db => audit(db, 'Intento denegado', 'Permisos', (GC.PERMISSIONS[perm] || {}).label || perm));
     throw new RuleError(DENIED, null, 'DENIED');
   },
+  // Con servidor: las credenciales las valida la API, que entrega el token
   login(username, password) {
-    const name = String(username || '').trim().toLowerCase();
-    const u = GC.repo.db.users.find(x => x.user === name && x.pass === password && x.activo !== false);
-    // Se registra el nombre escrito, nunca la clave
-    if (!u) GC.repo.transaction(db => audit(db, 'Inicio de sesión fallido', 'Sesión', `Usuario escrito: ${name.slice(0, 40) || '(vacío)'}`));
-    assert(!!u, 'Usuario o clave incorrectos');
+    const data = GC.repo.authenticate(String(username || '').trim().toLowerCase(), password);
+    this.session = { userId: data.user.id, at: Date.now(), token: data.token, user: data.user };
+    this.save();
+    try { GC.repo.load(); } catch (e) { this.session = null; this.save(); GC.repo.forget(); throw e; }
+    GC.repo.transaction(db => audit(db, 'Inicio de sesión', 'Sesión', data.user.nombre));
+    return data.user;
+  },
+  // Demostración sin servidor: se elige un usuario, no hay claves ni credenciales que validar
+  start(username) {
+    assert(!GC.repo.isServer(), 'Ingrese con su usuario y clave');
+    const u = GC.repo.db.users.find(x => x.user === username && x.activo !== false);
+    assert(!!u, 'Ese usuario no está disponible');
     this.session = { userId: u.id, at: Date.now() };
     this.save();
     GC.repo.transaction(db => audit(db, 'Inicio de sesión', 'Sesión', u.nombre));
@@ -39,8 +47,10 @@ const auth = {
   },
   end(reason) {
     const u = this.session ? this.user() : null;
-    if (u) GC.repo.transaction(db => audit(db, reason || 'Cierre de sesión', 'Sesión', u.nombre));
+    // Si el token ya venció no se puede anotar la salida, pero la sesión se cierra igual
+    try { if (u) GC.repo.transaction(db => audit(db, reason || 'Cierre de sesión', 'Sesión', u.nombre)); } catch (e) { if (!(e instanceof RuleError)) throw e; }
     this.session = null; this.save();
+    if (GC.repo.isServer()) GC.repo.forget();
   }
 };
 

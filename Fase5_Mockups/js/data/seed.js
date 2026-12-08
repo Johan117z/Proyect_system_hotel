@@ -6,10 +6,10 @@
 const GC = root.GC;
 const { addDays } = GC.util;
 
-// Credenciales de prueba (datos de demostración)
+// Personal de la demostración (sin claves: con servidor, los usuarios y sus claves viven en la API)
 const DEMO_USERS = [
-  { id: 1, user: 'admin', pass: 'admin123', nombre: 'Johan Gómez', role: 'admin' },
-  { id: 2, user: 'recepcion', pass: 'recep123', nombre: 'Mateo Pérez', role: 'recepcion' }
+  { id: 1, user: 'admin', nombre: 'Johan Gómez', role: 'admin' },
+  { id: 2, user: 'recepcion', nombre: 'Mateo Pérez', role: 'recepcion' }
 ];
 
 function masterData(today) {

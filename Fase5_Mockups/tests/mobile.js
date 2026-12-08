@@ -68,7 +68,7 @@ async function audit(page, user, theme, width, height, zoom) {
   const prepare = () => page.eval(`${AUDIT}; document.documentElement.style.fontSize = '${zoom ? '200%' : ''}'`);
   const look = async where => { await sleep(60); problems.push(...await page.eval(`mAudit(${JSON.stringify(where)}, ${width}, ${min}, ${zoom})`)); };
   await prepare(); await look('inicio de sesión');
-  await page.eval(`GC.auth.login('${user}', '${user === 'admin' ? 'admin123' : 'recep123'}'); GC.ui.showApp()`); await sleep(80);
+  await page.eval(`GC.auth.start('${user}'); GC.ui.showApp()`); await sleep(80);
   const views = await page.eval('GC.ui.visibleViews()');
   for (const v of views) {
     await page.eval(`GC.ui.go('${v}')`); await look(v);
@@ -112,14 +112,14 @@ const FLOWS = [
   ['inicio de sesión: formulario en el primer pantallazo a 360 × 640', async (page, p) => {
     await page.size(360, 640); await page.fresh();
     const d = driver(page, p);
+    await d.get(`document.querySelector('#demoBox').remove(); document.querySelector('#loginForm').hidden = false`);   // vista con servidor
     d.check(await d.get(`document.querySelector('#loginSubmit').getBoundingClientRect().bottom <= 640 && document.documentElement.scrollHeight <= 641`), 'el formulario no cabe sin desplazar');
-    d.check(await d.get(`!document.querySelector('#demoBox')`), 'el modo demostración debe estar oculto');
     d.check(await d.get(`(() => { const e = document.querySelector('#togglePass').getBoundingClientRect(), i = document.querySelector('#loginPass').getBoundingClientRect(); return e.right <= i.right + 1 && e.left >= i.left; })()`), 'el ojo debe ir dentro del campo');
   }],
   ['login → check-in → servicio → cuenta → check-out con pago dividido → factura', async (page, p) => {
     await page.size(390, 844); await page.fresh();
     const d = driver(page, p);
-    await d.write('#loginUser', 'recepcion'); await d.write('#loginPass', 'recep123'); await d.tap('#loginSubmit'); await sleep(1100);
+    await d.tap('[data-quick="recepcion"]', 'entrar como recepción'); await sleep(600);
     d.check(await d.get(`GC.auth.role() === 'recepcion'`), 'no inició sesión');
     await d.tap('[data-tab="estadias"]', 'pestaña Estadías');
     const reserva = await d.get(`(() => { const b = document.querySelector('#view [data-act="stay.checkin"]:not([aria-disabled])'); return b ? Number(b.dataset.id) : 0; })()`);
@@ -224,7 +224,7 @@ const FLOWS = [
     const d = driver(page, p);
     await d.tap('.login-theme', 'bombilla del inicio'); await sleep(600);
     d.check(await d.get(`document.documentElement.dataset.theme === 'dark'`), 'no cambió el tema en el inicio de sesión');
-    await d.get(`GC.auth.login('admin', 'admin123'); GC.ui.showApp()`); await sleep(100);
+    await d.get(`GC.auth.start('admin'); GC.ui.showApp()`); await sleep(100);
     await d.tap('.topbar .theme-toggle', 'bombilla superior'); await sleep(600);
     d.check(await d.get(`document.documentElement.dataset.theme === 'light'`), 'no cambió el tema en la barra superior');
     await page.media({});
@@ -264,7 +264,7 @@ FLOWS.push(
       await page.size(360, 640); await page.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }); await sleep(900);
       const d = driver(page, p);
       d.check(await d.get(`location.protocol === 'http:' && GC.repo.db.rooms.length === 40`), 'no se sembraron las habitaciones en el origen nuevo');
-      await d.write('#loginUser', 'recepcion'); await d.write('#loginPass', 'recep123'); await d.tap('#loginSubmit'); await sleep(1100);
+      await d.tap('[data-quick="recepcion"]', 'entrar como recepción'); await sleep(600);
       await d.tap('[data-tab="mas"]'); await d.tap('[data-go="disponibilidad"]');
       d.check(await d.get(`!!document.querySelector('#availResults [data-act="avail.reserve"]')`), 'no se listan habitaciones disponibles');
       await d.get('localStorage.clear(); sessionStorage.clear()');

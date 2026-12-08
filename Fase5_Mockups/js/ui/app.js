@@ -160,12 +160,15 @@ Object.assign(ui, { showLogin, showApp, logout });
 ui.action('demo.reset', 'demo.reset', () => ui.confirmModal({
   title: 'Restablecer datos de demostración (DEMO)', danger: true, confirmLabel: 'Restablecer demo',
   message: 'Se perderán todos los cambios hechos en este navegador y se cargarán de nuevo los datos ficticios.',
-  onConfirm: () => { GC.auth.require('demo.reset'); GC.repo.reset(GC.seed.build()); ui.state.avail = null; if (GC.auth.user()) { refresh(); ui.toast('Datos de demostración restablecidos', 'success'); } else { GC.auth.session = null; GC.auth.save(); showLogin(); } }
+  onConfirm: () => { GC.auth.require('demo.reset'); GC.repo.resetDemo(); ui.state.avail = null; if (GC.auth.user()) { refresh(); ui.toast('Datos de demostración restablecidos', 'success'); } else { GC.auth.session = null; GC.auth.save(); showLogin(); } }
 }));
 
 function start() {
-  GC.repo.load();
-  GC.auth.load();
+  let ended = '';   // un token vencido o un fallo al cargar lleva al inicio de sesión con su motivo
+  try { GC.repo.load(); GC.auth.load(); } catch (err) {
+    if (!(err instanceof GC.RuleError)) throw err;
+    ended = err.message; GC.auth.session = null; GC.auth.save(); GC.repo.forget();
+  }
   ui.initTheme();
   ui.initLogin();
   $('#logoutBtn').innerHTML = `${ui.ico('logout', 16)}<span>Salir</span>`;
@@ -191,7 +194,7 @@ function start() {
     if (ui.hasModal()) { ui.closeModal(); ui.toast('Los datos cambiaron en otra pestaña; vuelva a abrir el formulario', 'warn'); }
     refresh();
   });
-  if (GC.auth.user()) showApp(); else showLogin();
+  if (GC.auth.user()) showApp(); else { showLogin(); if (ended) ui.resetLogin(ended); }
 }
 
 // Utilidad para demostrar desde la consola que las reglas también bloquean intentos forzados

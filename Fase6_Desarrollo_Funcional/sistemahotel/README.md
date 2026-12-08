@@ -15,6 +15,7 @@ src/main/java/com/mateojohan/sistemahotel
 ├── dto/           → DTO de entrada (@Valid) y de salida, y el wrapper ApiResponse<T>
 ├── exceptions/    → Excepciones de negocio y GlobalExceptionHandler (@RestControllerAdvice)
 ├── config/        → CorsConfig: orígenes que pueden consumir la API
+├── security/      → Login, JWT, filtro de seguridad y usuarios (BCrypt)
 └── utils/         → Formatos para los mensajes (dd/mm/aaaa y COP)
 ```
 
@@ -29,11 +30,11 @@ src/main/java/com/mateojohan/sistemahotel
 
 1. En la raíz del proyecto, copiar `.env.example` como `.env` y completar sus valores ([guía](../../README.md#variables-de-entorno)).
 2. Desde la raíz, levantar la base de datos: `docker compose --env-file .env -f docker/docker-compose.yml up -d`. Crea el contenedor `hotel-mysql` y carga `script_hotel_db.sql` (tablas, CHECK, triggers y datos de prueba) la primera vez.
-3. En esta carpeta, ejecutar `./mvnw spring-boot:run` (PowerShell: `.\mvnw.cmd spring-boot:run`). Si falta una variable de la base de datos, la aplicación no arranca.
+3. En esta carpeta, ejecutar `./mvnw spring-boot:run` (PowerShell: `.\mvnw.cmd spring-boot:run`). Si falta una variable de la base de datos o de inicio de sesión, la aplicación no arranca.
 4. Abrir **http://localhost:8080/index.html** en el navegador. Ahí se carga el frontend de la API; la dirección principal abre el prototipo de la Fase 5.
 
 - `ddl-auto=none`: Hibernate no modifica el esquema; el script SQL es la fuente de verdad.
-- El test `SistemahotelApplicationTests` levanta el contexto completo, así que necesita la base de datos activa.
+- El test `SistemahotelApplicationTests` levanta el contexto completo, así que necesita la base de datos activa. También `SecurityTests`, que crea usuarios temporales y los borra.
 
 ## Frontend (integración)
 
@@ -50,7 +51,7 @@ src/main/java/com/mateojohan/sistemahotel
 | Facturación | `GET /api/invoices`, `GET /api/invoices/payments` |
 
 - **Validación en dos capas:** el formulario valida antes de enviar y la API vuelve a validar. Los errores de la API se muestran en la ventana del formulario: el mensaje general con la regla (por ejemplo "(RN-05)") y cada campo marcado en rojo según `error.details`.
-- **Login y roles:** el inicio de sesión con roles (Administrador / Recepcionista) funciona solo en la interfaz; la API aún no exige autenticación (riesgo R-02).
+- **Login y roles:** se ingresa con `POST /api/auth/login`; el token va en cada petición y el servidor aplica los roles ([Seguridad](../../README.md#seguridad)).
 - **Mismo servidor:** la página usa rutas relativas, así que debe abrirse desde Spring Boot; no funciona desde Live Server ni con `file://`.
 
 ## Formato de respuesta (wrapper)
@@ -61,6 +62,8 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 |---|---|---|
 | 200 / 201 | – | Operación exitosa (201 en los POST que crean recursos) |
 | 400 | `VALIDATION_ERROR`, `MALFORMED_REQUEST`, `INVALID_PARAMETER` | DTO inválido, JSON mal formado o fechas incoherentes |
+| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS` | Falta un token válido, o el usuario o la clave son incorrectos |
+| 403 | `FORBIDDEN` | El rol no tiene permiso |
 | 404 | `RESOURCE_NOT_FOUND` | La habitación, el huésped, la reserva o la factura no existe |
 | 409 | `BUSINESS_RULE_VIOLATION` | Se viola una regla de negocio; `error.details.rule` indica cuál (RN-xx) |
 | 409 | `DATA_INTEGRITY_VIOLATION` | La BD rechazó la operación (UNIQUE, CHECK o trigger) |
@@ -68,8 +71,15 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 
 ## Endpoints
 
+Todos exigen `Authorization: Bearer <token>`, salvo el login. Los permisos por rol están en [Seguridad](../../README.md#seguridad).
+
 | Método | Ruta | HU / RN |
 |---|---|---|
+| POST | `/api/auth/login` | RS-10 |
+| GET, POST | `/api/users` | Solo administrador |
+| PUT | `/api/users/{id}` | Solo administrador |
+| PATCH | `/api/users/{id}/active` | Solo administrador |
+| GET, PUT | `/api/state` | Datos del prototipo de la Fase 5 |
 | GET | `/api/rooms?status=AVAILABLE` | HU-04 |
 | GET | `/api/rooms/available?checkIn=2026-12-01&checkOut=2026-12-05` | HU-11 / RN-07 |
 | GET | `/api/rooms/{roomNumber}` | HU-02 |
@@ -123,5 +133,5 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 
 ## Pendiente
 
-- Seguridad con Spring Security + JWT y control de acceso por rol (ADMIN / RECEPTIONIST) en la API, para que el RBAC no dependa solo de la interfaz.
+- Trasladar al servidor las reglas del prototipo de la Fase 5, que hoy validan en el navegador.
 - La interfaz no permite editar una reserva, porque la API no tiene ese endpoint: se cancela y se crea otra.
