@@ -42,7 +42,7 @@ Abierto así, los datos se guardan en el navegador. Para guardarlos en MySQL sig
 
 ## Variables de entorno
 
-Requisitos: Docker Desktop y JDK 25. Todos los comandos parten de la raíz del proyecto.
+Requisitos: Docker Desktop; el JDK 25 solo si ejecuta el backend con Maven (opción B de abajo). Todos los comandos parten de la raíz del proyecto.
 
 Copie la plantilla y edite el archivo nuevo (cambie todos los textos que empiezan por `CAMBIAR`):
 
@@ -71,6 +71,22 @@ El `.env` de la raíz es el único archivo de configuración: lo leen el backend
 En la plantilla, `DB_URL` y `DB_PASSWORD` apuntan al contenedor del Compose. Para usar otra base, cambie su puerto, usuario y clave en esas dos líneas y en `DB_USER`. Escriba los valores sin comillas y evite `$`, `\` y `#` en las claves.
 
 ## Ejecutar con base de datos
+
+Hay dos formas. Las dos leen el mismo `.env` y publican la aplicación en `http://localhost:8080` (el `SERVER_PORT` del `.env`).
+
+### Opción A: todo en Docker
+
+Solo requiere Docker Desktop: la imagen compila el backend con su propio JDK 25. Desde la raíz:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.yml --profile app up -d --build
+```
+
+Levanta la base de datos y, cuando está lista, el backend con los dos frontends ([`docker/Dockerfile`](docker/Dockerfile)). El backend corre sin privilegios de administrador y su puerto solo es accesible desde este equipo. Para apagar todo sin perder datos, use el mismo comando con `stop` en lugar de `up -d --build`.
+
+### Opción B: base en Docker y backend con Maven
+
+Útil para programar, porque el backend se reinicia solo con cada cambio. Requiere además el JDK 25.
 
 **1. Base de datos** (desde la raíz):
 

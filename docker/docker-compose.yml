@@ -22,5 +22,39 @@ services:
       timeout: 5s
       retries: 30
 
+  # Backend con los dos frontends. Está en el perfil "app" para que el comando de arriba siga levantando
+  # solo la base de datos (útil al ejecutar con ./mvnw). Todo el sistema en Docker:
+  #   docker compose --env-file .env -f docker/docker-compose.yml --profile app up -d --build
+  app:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: hotel-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # Dentro de la red de Compose la base se llama "mysql" y escucha en el 3306
+      DB_URL: "jdbc:mysql://mysql:3306/system_hotel_db?useSSL=false&serverTimezone=America/Bogota&allowPublicKeyRetrieval=true"
+      DB_USER: ${DB_USER:?falta en .env}
+      DB_PASSWORD: ${DB_PASSWORD:?falta en .env}
+      JWT_SECRET: ${JWT_SECRET:?falta en .env}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:?falta en .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?falta en .env}
+      RECEPCION_PASSWORD: ${RECEPCION_PASSWORD:?falta en .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports:
+      # Solo accesible desde este equipo, en el mismo puerto que al ejecutar con ./mvnw
+      - "127.0.0.1:${SERVER_PORT:?falta en .env}:8080"
+    healthcheck:
+      # La imagen no trae curl: basta con comprobar que el puerto acepta conexiones
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   datos:
