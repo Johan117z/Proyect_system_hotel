@@ -2,9 +2,18 @@
 
 ## 📌 Overview
 
-Java console application that implements the 14 user stories of Phase 1 (RF-01 to RF-14 of the SRS v2.0). It follows the class diagram of Phase 3 (interfaces, abstract classes and inheritance) and uses the same rules, limits and seed data as the database of Phase 4.
+This folder holds two applications:
 
-Data is kept in memory while the program runs (restriction RS-02). The database is designed and tested in Phase 4 but not connected yet.
+| Folder | Application | Documentation |
+| :--- | :--- | :--- |
+| `sistemahotel/` | REST API with Spring Boot and MySQL (current version) | [`sistemahotel/README.md`](sistemahotel/README.md) |
+| `Sistema_hotel/` | Console application (previous version, kept as history) | This file |
+
+The rest of this document describes the console application.
+
+It is a Java console application that implements the 14 user stories of Phase 1 (RF-01 to RF-14 of the [SRS](../Fase2_Requerimientos/SRS.md)). It follows the class diagram of Phase 3 (interfaces, abstract classes and inheritance) and uses the same rules, limits and seed data as the database of Phase 4.
+
+Data is kept in memory while the program runs (restriction RS-02). The console application is not connected to the database of Phase 4; the REST API is.
 
 ## 🛠️ Requirements & Execution
 
