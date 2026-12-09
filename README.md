@@ -130,6 +130,10 @@ Las claves se guardan solo como hash BCrypt en la tabla `app_users`, y ninguna r
 
 Después de 5 inicios de sesión fallidos en un minuto, desde la misma dirección IP o con el mismo usuario, el login responde `429 Too Many Requests` con la cabecera `Retry-After` (segundos que hay que esperar), incluso si la clave es correcta. Los ingresos correctos no cuentan. Es un freno temporal, no un bloqueo permanente: así nadie puede dejar una cuenta inservible. Está dentro de lo que pide [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b/authenticators) (limitar los intentos fallidos por cuenta).
 
+**Content-Security-Policy**
+
+Todas las respuestas llevan la cabecera `Content-Security-Policy` (definida en `SecurityConfig`). Es una segunda barrera contra la inyección de código (XSS): aunque se colara HTML en una página, el navegador solo ejecuta scripts servidos por el propio backend (ningún script en línea ni `eval`) y solo envía datos a la API del mismo servidor. Además, nadie puede mostrar la aplicación dentro de un `iframe`. Por eso las páginas no tienen `<script>` en línea: el arranque del prototipo está en `js/ui/theme-init.js` y `js/ui/start.js`. Los estilos en línea sí se permiten, porque no ejecutan código. Los únicos orígenes externos son las fuentes de Google.
+
 **Usuarios iniciales y cómo cambiarlos**
 
 La primera vez que arranca, si `app_users` está vacía, el backend crea `admin` (Administrador) y `recepcion` (Recepcionista) con las claves de `ADMIN_PASSWORD` y `RECEPCION_PASSWORD` del `.env`. Después esas variables ya no se leen: cambiarlas no cambia las claves.
