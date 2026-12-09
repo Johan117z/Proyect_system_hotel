@@ -57,6 +57,11 @@ public class Guest extends Person {
         active = Boolean.FALSE;
     }
 
+    /** HU-05: el huésped dado de baja vuelve a registrarse. */
+    public void reactivate() {
+        active = Boolean.TRUE;
+    }
+
     public Integer getId() {
         return id;
     }

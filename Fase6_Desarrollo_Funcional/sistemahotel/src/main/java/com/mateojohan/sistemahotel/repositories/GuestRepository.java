@@ -24,6 +24,11 @@ public interface GuestRepository extends JpaRepository<Guest, Integer> {
     @Query("SELECT g FROM Guest g WHERE g.document = :document AND g.active = true")
     Optional<Guest> findActiveForUpdate(@Param("document") String document);
 
+    /** Busca y bloquea la fila aunque el huésped esté dado de baja, para reactivarlo. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Guest g WHERE g.document = :document")
+    Optional<Guest> findForUpdate(@Param("document") String document);
+
     /** RN-03: el documento es único incluso frente a huéspedes dados de baja. */
     boolean existsByDocument(String document);
 

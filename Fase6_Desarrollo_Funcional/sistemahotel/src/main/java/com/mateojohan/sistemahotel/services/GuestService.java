@@ -33,11 +33,20 @@ public class GuestService {
         this.invoiceRepository = invoiceRepository;
     }
 
-    /** HU-05 / RN-03: documento único. */
+    /**
+     * HU-05 / RN-03: documento único. Si el documento es de un huésped dado de baja, se reactiva con los datos
+     * nuevos: es la misma persona y conserva su historial.
+     */
     @Transactional
     public GuestResponseDTO create(GuestRequestDTO request) {
-        if (guestRepository.existsByDocument(request.document().trim())) {
-            throw new BusinessRuleException("RN-03", "El huésped ya existe en el sistema.");
+        String document = request.document().trim();
+        if (guestRepository.existsByDocument(document)) {
+            Guest inactive = guestRepository.findForUpdate(document)
+                    .filter(found -> !found.getActive())
+                    .orElseThrow(() -> new BusinessRuleException("RN-03", "El huésped ya existe en el sistema."));
+            inactive.reactivate();
+            inactive.updatePersonalInfo(request.fullName(), request.email(), request.phone());
+            return GuestResponseDTO.from(inactive);
         }
         Guest guest = new Guest(request.document(), request.fullName(), request.email(), request.phone());
         return GuestResponseDTO.from(guestRepository.save(guest));
