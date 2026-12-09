@@ -110,7 +110,7 @@ Todos exigen `Authorization: Bearer <token>`, salvo el login. Los permisos por r
 | GET | `/api/guests` | – |
 | GET | `/api/guests/search?q=perez` | HU-08 |
 | GET | `/api/guests/{document}` | HU-06 |
-| POST | `/api/guests` | HU-05 / RN-03 |
+| POST | `/api/guests` | HU-05 / RN-03. Con el documento de un huésped dado de baja, lo reactiva |
 | PUT | `/api/guests/{document}` | HU-06 |
 | PATCH | `/api/guests/{document}/contact` | HU-06 |
 | DELETE | `/api/guests/{document}` | HU-07 / RN-04 |
