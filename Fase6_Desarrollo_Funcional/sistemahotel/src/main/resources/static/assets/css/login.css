@@ -1,0 +1,20 @@
+/* Pantalla de inicio de sesión */
+/* ---------- Login ---------- */
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:#eceef5}
+.login-shell{width:100%;max-width:960px;display:grid;grid-template-columns:1.05fr 1fr;background:var(--card);border-radius:28px;overflow:hidden;box-shadow:var(--shadow-lg)}
+.login-art{position:relative;overflow:hidden;background:linear-gradient(155deg,#1b2a4e 0%,#27408a 100%);color:#fff;padding:36px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;min-height:560px}
+.login-art::before,.login-art::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.06)}
+.login-art::before{width:360px;height:360px;right:-120px;bottom:-110px}
+.login-art::after{width:220px;height:220px;right:90px;bottom:-60px;background:rgba(201,164,92,.18)}
+.art-brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:15px;position:relative;z-index:1}
+.art-copy{position:relative;z-index:1}
+.art-copy h1{font-size:34px;line-height:1.15;font-weight:600}
+.art-copy p{margin-top:12px;color:#c8d1ea;max-width:320px;font-size:15px}
+.art-chips{display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1}
+.art-chips span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12.5px;font-weight:500}
+.login-panel{display:grid;place-items:center;padding:36px}
+.login-card{width:100%;max-width:340px}
+.login-card h2{font-size:24px}
+.login-card .lead{color:var(--muted);margin:6px 0 24px}
+.login-card label{display:block;font-weight:500;font-size:13px;color:var(--ink-2);margin-bottom:16px}
+.login-card label input{margin-top:6px}

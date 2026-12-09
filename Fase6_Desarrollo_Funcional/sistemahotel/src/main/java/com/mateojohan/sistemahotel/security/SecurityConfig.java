@@ -44,8 +44,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/rooms/**", "/api/guests/**").hasRole(UserAccounts.ADMIN)
                         // El resto, ambos roles. El cambio de estado de habitación tiene además su regla en RoomController
                         .requestMatchers("/api/**").hasAnyRole(UserAccounts.ADMIN, UserAccounts.RECEPTION)
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/app", "/app/**", "/favicon.ico").permitAll()
+                        // Páginas y archivos estáticos públicos: el frontend de la Fase 6 (/index.html y sus CSS y JS en
+                        // /assets) y el prototipo de la Fase 5 (/app). No traen datos: todo dato pasa por /api con token
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/app", "/app/**", "/favicon.ico").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/assets/**", "/app", "/app/**", "/favicon.ico").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(errors)

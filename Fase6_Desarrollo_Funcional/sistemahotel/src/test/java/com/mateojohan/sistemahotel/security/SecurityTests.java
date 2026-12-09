@@ -300,6 +300,15 @@ class SecurityTests {
         assertThat(mvc.perform(get("/")).andReturn().getResponse().getStatus()).isEqualTo(302);
     }
 
+    @Test
+    void theFrontendModulesAreReachableWithoutAToken() throws Exception {
+        for (String asset : List.of("/assets/js/app.js", "/assets/js/api.js", "/assets/css/base.css")) {
+            assertThat(mvc.perform(get(asset)).andReturn().getResponse().getStatus()).as(asset).isEqualTo(200);
+        }
+        // Un archivo que no existe en /assets no expone nada: responde 404, no 401 ni datos
+        assertThat(mvc.perform(get("/assets/js/no-existe.js")).andReturn().getResponse().getStatus()).isEqualTo(404);
+    }
+
     /* ---------- Utilidades ---------- */
 
     private MockHttpServletResponse preflight(String origin) throws Exception {
