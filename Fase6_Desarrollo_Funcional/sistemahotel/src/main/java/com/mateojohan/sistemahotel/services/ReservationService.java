@@ -7,6 +7,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+
 import com.mateojohan.sistemahotel.dto.AdditionalServiceRequestDTO;
 import com.mateojohan.sistemahotel.dto.ReservationRequestDTO;
 import com.mateojohan.sistemahotel.dto.ReservationResponseDTO;
@@ -29,6 +33,9 @@ import com.mateojohan.sistemahotel.utils.FormatUtils;
 public class ReservationService {
 
     /** RN-13: anticipación máxima de la fecha de entrada. */
+    @PersistenceContext
+    private EntityManager entityManager;
+
     private static final int MAX_YEARS_AHEAD = 2;
     /** RN-13: duración máxima de una reserva. */
     private static final int MAX_STAY_NIGHTS = 365;
@@ -80,8 +87,9 @@ public class ReservationService {
         // Desde aquí las reservas se crean de una en una, así el control de cruce (RN-05) es confiable.
         String code = codeGenerator.next(checkIn);
 
-        Guest guest = guestService.getActiveGuest(request.guestDocument());
-        Room room = roomService.getActiveRoom(request.roomNumber());
+        // Bloqueados hasta guardar: así no se pueden dar de baja mientras se crea la reserva
+        Guest guest = guestService.getActiveGuestForUpdate(request.guestDocument());
+        Room room = roomService.getActiveRoomForUpdate(request.roomNumber());
         if (!room.isBookable()) {
             throw new BusinessRuleException("RN-13", "La habitación " + room.getRoomNumber() + " está en mantenimiento.");
         }
@@ -119,6 +127,7 @@ public class ReservationService {
     @Transactional
     public ReservationResponseDTO checkIn(String code) {
         Reservation reservation = getReservationForUpdate(code);
+        lockRoom(reservation);
         reservation.checkIn(LocalDate.now());
         return ReservationResponseDTO.from(reservation);
     }
@@ -126,7 +135,7 @@ public class ReservationService {
     /** Servicio adicional durante la estadía. No se admite si la estadía ya fue facturada (RN-12). */
     @Transactional
     public ReservationResponseDTO addService(String code, AdditionalServiceRequestDTO request) {
-        Reservation reservation = getReservation(code);
+        Reservation reservation = getReservationForUpdate(code);
         if (invoiceRepository.existsByReservation(reservation)) {
             throw new BusinessRuleException("RN-12", "La estadía ya fue facturada; no se pueden agregar más servicios.");
         }
@@ -151,6 +160,7 @@ public class ReservationService {
             throw new BusinessRuleException("RN-09", "La cuenta tiene un saldo pendiente de "
                     + FormatUtils.formatCop(invoice.getTotalAmount()) + ". Registre el pago antes del check-out.");
         }
+        lockRoom(reservation);
         reservation.checkOut();
         return ReservationResponseDTO.from(reservation);
     }
@@ -163,13 +173,18 @@ public class ReservationService {
     }
 
     /**
-     * Para los cambios de estado (cancelar, check-in y check-out): bloquea la reserva, así una operación
+     * Para cambiar la reserva (cancelar, check-in, servicios, factura y check-out): la bloquea, así una operación
      * simultánea sobre ella espera y después valida el estado que dejó la primera.
      */
-    private Reservation getReservationForUpdate(String code) {
+    Reservation getReservationForUpdate(String code) {
         String clean = normalizeCode(code);
         return reservationRepository.findByReservationCodeForUpdate(clean)
                 .orElseThrow(() -> notFound(clean));
+    }
+
+    /** Check-in y check-out cambian la habitación: se bloquea y se relee para no pisar otro cambio. */
+    private void lockRoom(Reservation reservation) {
+        entityManager.refresh(reservation.getRoom(), LockModeType.PESSIMISTIC_WRITE);
     }
 
     private static String normalizeCode(String code) {

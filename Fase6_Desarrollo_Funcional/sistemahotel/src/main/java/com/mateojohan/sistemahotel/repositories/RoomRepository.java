@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import jakarta.persistence.LockModeType;
 
 import com.mateojohan.sistemahotel.enums.ReservationStatus;
 import com.mateojohan.sistemahotel.enums.RoomStatus;
@@ -20,6 +23,11 @@ public interface RoomRepository extends JpaRepository<Room, Integer> {
 
     /** HU-02: busca una habitación activa por número. */
     Optional<Room> findByRoomNumberAndActiveTrue(Integer roomNumber);
+
+    /** Igual que findByRoomNumberAndActiveTrue, pero bloquea la fila hasta que termine la transacción. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Room r WHERE r.roomNumber = :roomNumber AND r.active = true")
+    Optional<Room> findActiveForUpdate(@Param("roomNumber") Integer roomNumber);
 
     /** RN-01: el número es único incluso frente a habitaciones dadas de baja. */
     boolean existsByRoomNumber(Integer roomNumber);

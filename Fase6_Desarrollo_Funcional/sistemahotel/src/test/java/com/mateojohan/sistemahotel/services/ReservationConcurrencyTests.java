@@ -3,6 +3,7 @@ package com.mateojohan.sistemahotel.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -17,10 +18,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.mateojohan.sistemahotel.dto.ReservationRequestDTO;
 import com.mateojohan.sistemahotel.exceptions.BusinessRuleException;
+import com.mateojohan.sistemahotel.exceptions.ResourceNotFoundException;
 
 /**
- * Cancelar, check-in y check-out simultáneos sobre una misma reserva: cada operación debe esperar a que
+ * Operaciones simultáneas sobre una reserva, su habitación o su huésped: cada una debe esperar a que
  * termine la transacción que tiene la fila bloqueada y validar el estado que esa dejó.
  * Usa una reserva temporal sin factura ni pago (esos no se pueden borrar) y la elimina al final.
  */
@@ -76,6 +79,25 @@ class ReservationConcurrencyTests {
         assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(BusinessRuleException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM reservations WHERE reservation_code = ?", String.class, CODE))
                 .isEqualTo("CANCELLED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "rooms", "guests" })
+    void creatingAReservationWaitsForARoomOrGuestBeingDeactivated(String table) {
+        // La reserva temporal estorbaría con el cruce de fechas: aquí solo hacen falta la habitación y el huésped
+        jdbc.update("DELETE FROM reservations WHERE reservation_code = ?", CODE);
+        String where = table.equals("rooms") ? "room_number = " + ROOM : "document = '" + DOCUMENT + "'";
+        ReservationRequestDTO request = new ReservationRequestDTO(DOCUMENT, ROOM, LocalDate.now(), LocalDate.now().plusDays(1));
+
+        CompletableFuture<?> waiting = new TransactionTemplate(transactionManager).execute(status -> {
+            jdbc.update("UPDATE " + table + " SET is_active = 0 WHERE " + where);
+            CompletableFuture<?> other = CompletableFuture.supplyAsync(() -> reservationService.create(request));
+            assertThatThrownBy(() -> other.get(2, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            return other;
+        });
+
+        // Al soltarse la fila, la reserva ve la baja y no se crea
+        assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ResourceNotFoundException.class);
     }
 
     private Object run(String operation) {

@@ -73,7 +73,7 @@ public class RoomService {
     /** HU-02: cambio de tarifa. Las facturas emitidas conservan la tarifa copiada (RN-12). */
     @Transactional
     public RoomResponseDTO updateRate(Integer roomNumber, RoomRateDTO request) {
-        Room room = getActiveRoom(roomNumber);
+        Room room = getActiveRoomForUpdate(roomNumber);
         room.setPricePerNight(request.pricePerNight());
         return RoomResponseDTO.from(room);
     }
@@ -81,7 +81,7 @@ public class RoomService {
     /** HU-02 / RN-14: cambio de tipo solo si la habitación no tiene reservas pendientes o activas. */
     @Transactional
     public RoomResponseDTO changeType(Integer roomNumber, RoomTypeChangeDTO request) {
-        Room room = getActiveRoom(roomNumber);
+        Room room = getActiveRoomForUpdate(roomNumber);
         if (reservationRepository.existsByRoomAndStatusIn(room, ReservationStatus.BLOCKING)) {
             throw new BusinessRuleException("RN-14",
                     "No se puede cambiar el tipo: la habitación " + roomNumber + " tiene reservas pendientes o activas.");
@@ -95,7 +95,7 @@ public class RoomService {
     /** RN-15: manual solo AVAILABLE <-> MAINTENANCE. OCCUPIED lo asignan el check-in y el check-out. */
     @Transactional
     public RoomResponseDTO changeStatus(Integer roomNumber, RoomStatusDTO request) {
-        Room room = getActiveRoom(roomNumber);
+        Room room = getActiveRoomForUpdate(roomNumber);
         if (request.status() == RoomStatus.OCCUPIED) {
             throw new BusinessRuleException("RN-15", "El estado OCCUPIED solo se asigna al hacer check-in.");
         }
@@ -109,7 +109,7 @@ public class RoomService {
     /** HU-03 / RN-02: baja lógica, solo si no está ocupada ni tiene reservas futuras. */
     @Transactional
     public void delete(Integer roomNumber) {
-        Room room = getActiveRoom(roomNumber);
+        Room room = getActiveRoomForUpdate(roomNumber);
         if (room.getStatus() == RoomStatus.OCCUPIED
                 || reservationRepository.existsByRoomAndStatusIn(room, ReservationStatus.BLOCKING)) {
             throw new BusinessRuleException("RN-02",
@@ -121,7 +121,17 @@ public class RoomService {
     /** Uso interno de otros servicios (ReservationService). */
     Room getActiveRoom(Integer roomNumber) {
         return roomRepository.findByRoomNumberAndActiveTrue(roomNumber)
-                .orElseThrow(() -> new ResourceNotFoundException("La habitación " + roomNumber + " no fue encontrada."));
+                .orElseThrow(() -> notFound(roomNumber));
+    }
+
+    /** Para validar y cambiar la habitación: quien llegue a la vez espera y ve lo que dejó el primero. */
+    Room getActiveRoomForUpdate(Integer roomNumber) {
+        return roomRepository.findActiveForUpdate(roomNumber)
+                .orElseThrow(() -> notFound(roomNumber));
+    }
+
+    private static ResourceNotFoundException notFound(Integer roomNumber) {
+        return new ResourceNotFoundException("La habitación " + roomNumber + " no fue encontrada.");
     }
 
     /** CHECK ck_rooms_fee_suite: solo la suite lleva cargo extra. */

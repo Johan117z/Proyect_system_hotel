@@ -34,7 +34,7 @@ public class BillingService {
     /** HU-14 / RN-11: factura de una estadía en curso. Una reserva tiene como máximo una factura (RN-12). */
     @Transactional
     public InvoiceResponseDTO generateInvoice(String reservationCode) {
-        Reservation reservation = reservationService.getReservation(reservationCode);
+        Reservation reservation = reservationService.getReservationForUpdate(reservationCode);
         if (invoiceRepository.existsByReservation(reservation)) {
             throw new BusinessRuleException("RN-12",
                     "La estadía " + reservation.getReservationCode() + " ya fue facturada.");
