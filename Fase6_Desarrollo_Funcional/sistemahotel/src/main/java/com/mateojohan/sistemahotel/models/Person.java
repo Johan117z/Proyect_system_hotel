@@ -25,11 +25,14 @@ public abstract class Person {
     protected Person() {
     }
 
+    // El constructor normaliza con los métodos privados y no con los setters: así no llama métodos que una
+    // subclase podría sobrescribir, y los setters pueden dejar de ser final. Hibernate necesita que no lo sean
+    // para crear el proxy de la carga diferida (FetchType.LAZY) de Guest (aviso HHH000305).
     protected Person(String document, String fullName, String email, String phone) {
         this.document = document.trim();
-        setFullName(fullName);
-        setEmail(email);
-        setPhone(phone);
+        this.fullName = normalizeName(fullName);
+        this.email = normalizeEmail(email);
+        this.phone = normalizePhone(phone);
     }
 
     public String getDocument() {
@@ -48,15 +51,27 @@ public abstract class Person {
         return phone;
     }
 
-    protected final void setFullName(String fullName) {
-        this.fullName = fullName.trim();
+    protected void setFullName(String fullName) {
+        this.fullName = normalizeName(fullName);
     }
 
-    protected final void setEmail(String email) {
-        this.email = email.trim().toLowerCase();
+    protected void setEmail(String email) {
+        this.email = normalizeEmail(email);
     }
 
-    protected final void setPhone(String phone) {
-        this.phone = phone.trim();
+    protected void setPhone(String phone) {
+        this.phone = normalizePhone(phone);
+    }
+
+    private static String normalizeName(String fullName) {
+        return fullName.trim();
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
+    }
+
+    private static String normalizePhone(String phone) {
+        return phone.trim();
     }
 }
