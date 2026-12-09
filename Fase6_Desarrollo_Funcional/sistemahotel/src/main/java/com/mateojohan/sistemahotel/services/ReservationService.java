@@ -32,10 +32,10 @@ import com.mateojohan.sistemahotel.utils.FormatUtils;
 @Service
 public class ReservationService {
 
-    /** RN-13: anticipación máxima de la fecha de entrada. */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /** RN-13: anticipación máxima de la fecha de entrada. */
     private static final int MAX_YEARS_AHEAD = 2;
     /** RN-13: duración máxima de una reserva. */
     private static final int MAX_STAY_NIGHTS = 365;
