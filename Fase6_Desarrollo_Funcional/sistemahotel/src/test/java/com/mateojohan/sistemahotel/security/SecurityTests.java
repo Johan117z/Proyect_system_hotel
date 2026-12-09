@@ -301,6 +301,19 @@ class SecurityTests {
     }
 
     @Test
+    void everyResponseCarriesTheContentSecurityPolicy() throws Exception {
+        for (String path : List.of("/index.html", "/app/index.html", "/assets/js/app.js", "/api/rooms")) {
+            String csp = mvc.perform(get(path)).andReturn().getResponse().getHeader("Content-Security-Policy");
+            assertThat(csp).as(path).isEqualTo(SecurityConfig.CONTENT_SECURITY_POLICY);
+        }
+        // Lo que de verdad frena un XSS: solo scripts propios, sin scripts en línea ni eval
+        assertThat(SecurityConfig.CONTENT_SECURITY_POLICY)
+                .contains("script-src 'self';", "object-src 'none'", "frame-ancestors 'none'")
+                .doesNotContain("unsafe-eval")
+                .doesNotContainPattern("script-src[^;]*unsafe-inline");
+    }
+
+    @Test
     void theFrontendModulesAreReachableWithoutAToken() throws Exception {
         for (String asset : List.of("/assets/js/app.js", "/assets/js/api.js", "/assets/css/base.css")) {
             assertThat(mvc.perform(get(asset)).andReturn().getResponse().getStatus()).as(asset).isEqualTo(200);

@@ -1,0 +1,8 @@
+# Contexto de docker/Dockerfile (la raíz del repo): se excluye todo y solo entra lo necesario para compilar.
+# Así el .env, .git, target/ y los documentos nunca llegan a la imagen.
+**
+!Fase5_Mockups/index.html
+!Fase5_Mockups/css
+!Fase5_Mockups/js
+!Fase6_Desarrollo_Funcional/sistemahotel/pom.xml
+!Fase6_Desarrollo_Funcional/sistemahotel/src

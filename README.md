@@ -42,7 +42,7 @@ Abierto así, los datos se guardan en el navegador. Para guardarlos en MySQL sig
 
 ## Variables de entorno
 
-Requisitos: Docker Desktop y JDK 25. Todos los comandos parten de la raíz del proyecto.
+Requisitos: Docker Desktop; el JDK 25 solo si ejecuta el backend con Maven (opción B de abajo). Todos los comandos parten de la raíz del proyecto.
 
 Copie la plantilla y edite el archivo nuevo (cambie todos los textos que empiezan por `CAMBIAR`):
 
@@ -71,6 +71,22 @@ El `.env` de la raíz es el único archivo de configuración: lo leen el backend
 En la plantilla, `DB_URL` y `DB_PASSWORD` apuntan al contenedor del Compose. Para usar otra base, cambie su puerto, usuario y clave en esas dos líneas y en `DB_USER`. Escriba los valores sin comillas y evite `$`, `\` y `#` en las claves.
 
 ## Ejecutar con base de datos
+
+Hay dos formas. Las dos leen el mismo `.env` y publican la aplicación en `http://localhost:8080` (el `SERVER_PORT` del `.env`).
+
+### Opción A: todo en Docker
+
+Solo requiere Docker Desktop: la imagen compila el backend con su propio JDK 25. Desde la raíz:
+
+```powershell
+docker compose --env-file .env -f docker/docker-compose.yml --profile app up -d --build
+```
+
+Levanta la base de datos y, cuando está lista, el backend con los dos frontends ([`docker/Dockerfile`](docker/Dockerfile)). El backend corre sin privilegios de administrador y su puerto solo es accesible desde este equipo. Para apagar todo sin perder datos, use el mismo comando con `stop` en lugar de `up -d --build`.
+
+### Opción B: base en Docker y backend con Maven
+
+Útil para programar, porque el backend se reinicia solo con cada cambio. Requiere además el JDK 25.
 
 **1. Base de datos** (desde la raíz):
 
@@ -129,6 +145,10 @@ Las claves se guardan solo como hash BCrypt en la tabla `app_users`, y ninguna r
 **Límite de intentos**
 
 Después de 5 inicios de sesión fallidos en un minuto, desde la misma dirección IP o con el mismo usuario, el login responde `429 Too Many Requests` con la cabecera `Retry-After` (segundos que hay que esperar), incluso si la clave es correcta. Los ingresos correctos no cuentan. Es un freno temporal, no un bloqueo permanente: así nadie puede dejar una cuenta inservible. Está dentro de lo que pide [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b/authenticators) (limitar los intentos fallidos por cuenta).
+
+**Content-Security-Policy**
+
+Todas las respuestas llevan la cabecera `Content-Security-Policy` (definida en `SecurityConfig`). Es una segunda barrera contra la inyección de código (XSS): aunque se colara HTML en una página, el navegador solo ejecuta scripts servidos por el propio backend (ningún script en línea ni `eval`) y solo envía datos a la API del mismo servidor. Además, nadie puede mostrar la aplicación dentro de un `iframe`. Por eso las páginas no tienen `<script>` en línea: el arranque del prototipo está en `js/ui/theme-init.js` y `js/ui/start.js`. Los estilos en línea sí se permiten, porque no ejecutan código. Los únicos orígenes externos son las fuentes de Google.
 
 **Usuarios iniciales y cómo cambiarlos**
 
