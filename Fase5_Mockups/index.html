@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Gran Continental · Gestión hotelera</title>
 <!-- Tema antes del primer pintado, para que no haya destello blanco: lo guardado o, si nunca se eligió, la preferencia del sistema -->
-<script>(function(){var t=null;try{t=localStorage.getItem('gc_theme')}catch(e){}if(t!=='dark'&&t!=='light')t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
+<script src="js/ui/theme-init.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Fuentes web opcionales: sin conexión se usan Georgia y la fuente del sistema -->
@@ -116,6 +116,6 @@
 <script src="js/ui/mobile/shell.js"></script>
 <script src="js/ui/app.js"></script>
 <script src="js/ui/login.js"></script>
-<script>GC.ui.start();</script>
+<script src="js/ui/start.js"></script>
 </body>
 </html>
