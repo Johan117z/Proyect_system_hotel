@@ -9,7 +9,8 @@ import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,12 +20,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.mateojohan.sistemahotel.exceptions.BusinessRuleException;
 
 /**
- * Dos check-out simultáneos de la misma reserva no pueden pasar ambos: el check-out debe esperar a que
- * termine la transacción que tiene la fila bloqueada y solo entonces leer su estado.
- * Usa una reserva temporal pendiente, sin factura ni pago (esos no se pueden borrar), y la elimina al final.
+ * Cancelar, check-in y check-out simultáneos sobre una misma reserva: cada operación debe esperar a que
+ * termine la transacción que tiene la fila bloqueada y validar el estado que esa dejó.
+ * Usa una reserva temporal sin factura ni pago (esos no se pueden borrar) y la elimina al final.
  */
 @SpringBootTest
-class CheckOutConcurrencyTests {
+class ReservationConcurrencyTests {
 
     private static final String CODE = "RES-0000-999999";
     private static final String DOCUMENT = "0000000999";
@@ -59,18 +60,29 @@ class CheckOutConcurrencyTests {
         jdbc.update("DELETE FROM guests WHERE document = ?", DOCUMENT);
     }
 
-    @Test
-    void checkOutWaitsForTheTransactionThatHoldsTheReservation() {
-        CompletableFuture<?> checkOut = new TransactionTemplate(transactionManager).execute(status -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "cancel", "check-in", "check-out" })
+    void stateChangesWaitForTheTransactionThatHoldsTheReservation(String operation) {
+        CompletableFuture<?> waiting = new TransactionTemplate(transactionManager).execute(status -> {
             jdbc.queryForList("SELECT id FROM reservations WHERE reservation_code = ? FOR UPDATE", CODE);
-            CompletableFuture<?> other = CompletableFuture.supplyAsync(() -> reservationService.checkOut(CODE));
+            CompletableFuture<?> other = CompletableFuture.supplyAsync(() -> run(operation));
             assertThatThrownBy(() -> other.get(2, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            // Quien tiene el bloqueo cancela la reserva antes de soltarla
+            jdbc.update("UPDATE reservations SET status = 'CANCELLED' WHERE reservation_code = ?", CODE);
             return other;
         });
 
-        // Liberada la fila, el check-out continúa y aplica su regla: la reserva sigue pendiente
-        assertThatThrownBy(() -> checkOut.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(BusinessRuleException.class);
+        // La operación que esperaba ve la reserva ya cancelada y la rechaza, sin sobrescribirla
+        assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(BusinessRuleException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM reservations WHERE reservation_code = ?", String.class, CODE))
-                .isEqualTo("PENDING");
+                .isEqualTo("CANCELLED");
+    }
+
+    private Object run(String operation) {
+        return switch (operation) {
+            case "cancel" -> reservationService.cancel(CODE);
+            case "check-in" -> reservationService.checkIn(CODE);
+            default -> reservationService.checkOut(CODE);
+        };
     }
 }

@@ -110,7 +110,7 @@ public class ReservationService {
     /** HU-10 / RN-06: cancela una reserva pendiente y libera sus fechas. */
     @Transactional
     public ReservationResponseDTO cancel(String code) {
-        Reservation reservation = getReservation(code);
+        Reservation reservation = getReservationForUpdate(code);
         reservation.cancel();
         return ReservationResponseDTO.from(reservation);
     }
@@ -118,7 +118,7 @@ public class ReservationService {
     /** HU-12 / RN-08: la reserva pasa a ACTIVE y la habitación a OCCUPIED. */
     @Transactional
     public ReservationResponseDTO checkIn(String code) {
-        Reservation reservation = getReservation(code);
+        Reservation reservation = getReservationForUpdate(code);
         reservation.checkIn(LocalDate.now());
         return ReservationResponseDTO.from(reservation);
     }
@@ -142,10 +142,7 @@ public class ReservationService {
      */
     @Transactional
     public ReservationResponseDTO checkOut(String code) {
-        // Bloquea la reserva: otro check-out simultáneo espera aquí y después la encuentra COMPLETED
-        String clean = normalizeCode(code);
-        Reservation reservation = reservationRepository.findByReservationCodeForUpdate(clean)
-                .orElseThrow(() -> notFound(clean));
+        Reservation reservation = getReservationForUpdate(code);
         reservation.ensureActive("RF-13", "Solo se puede hacer check-out de reservas activas.");
         Invoice invoice = invoiceRepository.findByReservation(reservation)
                 .orElseThrow(() -> new BusinessRuleException("RN-09",
@@ -162,6 +159,16 @@ public class ReservationService {
     Reservation getReservation(String code) {
         String clean = normalizeCode(code);
         return reservationRepository.findByReservationCode(clean)
+                .orElseThrow(() -> notFound(clean));
+    }
+
+    /**
+     * Para los cambios de estado (cancelar, check-in y check-out): bloquea la reserva, así una operación
+     * simultánea sobre ella espera y después valida el estado que dejó la primera.
+     */
+    private Reservation getReservationForUpdate(String code) {
+        String clean = normalizeCode(code);
+        return reservationRepository.findByReservationCodeForUpdate(clean)
                 .orElseThrow(() -> notFound(clean));
     }
 
