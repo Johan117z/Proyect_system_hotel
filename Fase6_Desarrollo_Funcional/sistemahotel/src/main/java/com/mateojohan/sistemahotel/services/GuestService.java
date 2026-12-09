@@ -66,7 +66,7 @@ public class GuestService {
     /** HU-06: datos personales y de contacto. */
     @Transactional
     public GuestResponseDTO update(String document, GuestUpdateDTO request) {
-        Guest guest = getActiveGuest(document);
+        Guest guest = getActiveGuestForUpdate(document);
         guest.updatePersonalInfo(request.fullName(), request.email(), request.phone());
         return GuestResponseDTO.from(guest);
     }
@@ -74,7 +74,7 @@ public class GuestService {
     /** HU-06: solo datos de contacto. */
     @Transactional
     public GuestResponseDTO updateContact(String document, GuestContactDTO request) {
-        Guest guest = getActiveGuest(document);
+        Guest guest = getActiveGuestForUpdate(document);
         guest.updateContactInfo(request.email(), request.phone());
         return GuestResponseDTO.from(guest);
     }
@@ -82,7 +82,7 @@ public class GuestService {
     /** HU-07 / RN-04: baja lógica sin hospedaje activo, reservas vigentes ni facturas sin pagar. */
     @Transactional
     public void delete(String document) {
-        Guest guest = getActiveGuest(document);
+        Guest guest = getActiveGuestForUpdate(document);
         if (reservationRepository.existsByGuestAndStatusIn(guest, ReservationStatus.BLOCKING)
                 || invoiceRepository.existsUnpaidByGuest(guest)) {
             throw new BusinessRuleException("RN-04",
@@ -93,8 +93,23 @@ public class GuestService {
 
     /** Uso interno de otros servicios (ReservationService). */
     Guest getActiveGuest(String document) {
-        String doc = document == null ? "" : document.trim();
+        String doc = normalizeDocument(document);
         return guestRepository.findByDocumentAndActiveTrue(doc)
-                .orElseThrow(() -> new ResourceNotFoundException("El huésped con documento " + doc + " no fue encontrado."));
+                .orElseThrow(() -> notFound(doc));
+    }
+
+    /** Para validar y cambiar el huésped: quien llegue a la vez espera y ve lo que dejó el primero. */
+    Guest getActiveGuestForUpdate(String document) {
+        String doc = normalizeDocument(document);
+        return guestRepository.findActiveForUpdate(doc)
+                .orElseThrow(() -> notFound(doc));
+    }
+
+    private static String normalizeDocument(String document) {
+        return document == null ? "" : document.trim();
+    }
+
+    private static ResourceNotFoundException notFound(String document) {
+        return new ResourceNotFoundException("El huésped con documento " + document + " no fue encontrado.");
     }
 }

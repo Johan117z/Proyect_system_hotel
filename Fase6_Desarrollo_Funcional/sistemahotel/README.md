@@ -83,6 +83,7 @@ Todas las respuestas tienen la forma `{ success, data, error, meta }`.
 | 403 | `FORBIDDEN` | El rol no tiene permiso |
 | 429 | `TOO_MANY_REQUESTS` | Más de 5 inicios de sesión fallidos en un minuto |
 | 404 | `RESOURCE_NOT_FOUND` | La habitación, el huésped, la reserva o la factura no existe |
+| 405 / 415 | `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE` | El método no existe en esa ruta, o el cuerpo no se envió como JSON |
 | 409 | `BUSINESS_RULE_VIOLATION` | Se viola una regla de negocio; `error.details.rule` indica cuál (RN-xx) |
 | 409 | `DATA_INTEGRITY_VIOLATION` | La BD rechazó la operación (UNIQUE, CHECK o trigger) |
 | 500 | `INTERNAL_ERROR` | Error no controlado (no se expone el stack trace) |
