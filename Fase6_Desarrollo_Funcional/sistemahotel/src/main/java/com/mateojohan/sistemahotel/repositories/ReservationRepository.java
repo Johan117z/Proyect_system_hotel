@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import jakarta.persistence.LockModeType;
 
 import com.mateojohan.sistemahotel.enums.ReservationStatus;
 import com.mateojohan.sistemahotel.models.Guest;
@@ -18,6 +21,11 @@ import com.mateojohan.sistemahotel.models.Room;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
     Optional<Reservation> findByReservationCode(String reservationCode);
+
+    /** Igual que findByReservationCode, pero bloquea la fila (SELECT ... FOR UPDATE) hasta que termine la transacción. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT x FROM Reservation x WHERE x.reservationCode = :code")
+    Optional<Reservation> findByReservationCodeForUpdate(@Param("code") String code);
 
     List<Reservation> findAllByOrderByIdDesc();
 

@@ -142,7 +142,10 @@ public class ReservationService {
      */
     @Transactional
     public ReservationResponseDTO checkOut(String code) {
-        Reservation reservation = getReservation(code);
+        // Bloquea la reserva: otro check-out simultáneo espera aquí y después la encuentra COMPLETED
+        String clean = normalizeCode(code);
+        Reservation reservation = reservationRepository.findByReservationCodeForUpdate(clean)
+                .orElseThrow(() -> notFound(clean));
         reservation.ensureActive("RF-13", "Solo se puede hacer check-out de reservas activas.");
         Invoice invoice = invoiceRepository.findByReservation(reservation)
                 .orElseThrow(() -> new BusinessRuleException("RN-09",
@@ -157,8 +160,16 @@ public class ReservationService {
 
     /** Uso interno de BillingService. */
     Reservation getReservation(String code) {
-        String clean = code == null ? "" : code.trim().toUpperCase();
+        String clean = normalizeCode(code);
         return reservationRepository.findByReservationCode(clean)
-                .orElseThrow(() -> new ResourceNotFoundException("No existe la reserva " + clean + "."));
+                .orElseThrow(() -> notFound(clean));
+    }
+
+    private static String normalizeCode(String code) {
+        return code == null ? "" : code.trim().toUpperCase();
+    }
+
+    private static ResourceNotFoundException notFound(String code) {
+        return new ResourceNotFoundException("No existe la reserva " + code + ".");
     }
 }
